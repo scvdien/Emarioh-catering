@@ -7667,6 +7667,31 @@ function emarioh_fetch_client_notifications(PDO $db, int $userId, int $limit = 8
     return $notifications;
 }
 
+function emarioh_mark_all_client_notifications_read(PDO $db, int $userId): int
+{
+    if ($userId < 1 || !emarioh_ensure_client_notification_reads_table($db)) {
+        return 0;
+    }
+
+    $statement = $db->prepare('
+        INSERT INTO client_notification_reads (user_id, booking_status_log_id, read_at)
+        SELECT br.user_id, bsl.id, CURRENT_TIMESTAMP
+        FROM booking_status_logs bsl
+        INNER JOIN booking_requests br
+            ON br.id = bsl.booking_id
+        LEFT JOIN client_notification_reads cnr
+            ON cnr.booking_status_log_id = bsl.id
+           AND cnr.user_id = br.user_id
+        WHERE br.user_id = :user_id
+          AND cnr.deleted_at IS NULL
+          AND cnr.read_at IS NULL
+        ON DUPLICATE KEY UPDATE read_at = VALUES(read_at)
+    ');
+    $statement->execute([':user_id' => $userId]);
+
+    return $statement->rowCount();
+}
+
 function emarioh_mark_client_notification_read(PDO $db, int $userId, int $notificationId): ?array
 {
     if ($userId < 1 || $notificationId < 1) {

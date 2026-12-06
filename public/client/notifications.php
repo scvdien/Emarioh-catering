@@ -14,10 +14,8 @@ function emarioh_render_client_notification_items(array $notifications, callable
         return '
             <article class="client-notification-empty">
                 <span class="client-notification-empty__icon" aria-hidden="true"><i class="bi bi-bell"></i></span>
-                <div>
-                    <h2>No notifications yet</h2>
-                    <p>Your booking and reservation updates will appear here after you submit a request.</p>
-                </div>
+                <h2>No notifications yet</h2>
+                <p>Your booking, add-on, and payment updates will appear here after you submit a request.</p>
             </article>
         ';
     }
@@ -25,6 +23,7 @@ function emarioh_render_client_notification_items(array $notifications, callable
     $items = [];
 
     foreach ($notifications as $notification) {
+        $status = strtolower(trim((string) ($notification['status'] ?? 'pending_review')));
         $statusClass = (string) ($notification['statusClass'] ?? 'pending');
         $icon = (string) ($notification['icon'] ?? 'bi-bell-fill');
         $readStatus = (string) ($notification['readStatus'] ?? 'unread');
@@ -32,27 +31,65 @@ function emarioh_render_client_notification_items(array $notifications, callable
         $title = (string) ($notification['title'] ?? 'Booking notification');
         $message = (string) ($notification['message'] ?? 'Your booking was updated.');
         $reference = (string) ($notification['reference'] ?? 'Reference pending');
-        $timeLabel = (string) ($notification['timeLabel'] ?? 'Just now');
+        $timeRaw = trim((string) ($notification['time'] ?? ''));
+        $timeTs = $timeRaw !== '' ? strtotime($timeRaw) : false;
+        $compactTime = $timeTs !== false
+            ? date('M j, Y · g:i A', $timeTs)
+            : (string) ($notification['timeLabel'] ?? 'Just now');
+        $fullTimeLabel = (string) ($notification['timeLabel'] ?? $compactTime);
         $statusLabel = (string) ($notification['statusLabel'] ?? 'Update');
         $eventLabel = (string) ($notification['eventLabel'] ?? 'Booking');
+        $href = (string) ($notification['href'] ?? 'client-my-bookings.php');
+
+        $tone = match ($status) {
+            'cancelled', 'rejected' => 'danger',
+            'payment_received', 'manual_payment', 'approved', 'completed', 'coordination_scheduled', 'coordination_rescheduled' => 'success',
+            'addons_updated', 'pending_review' => 'warning',
+            default => 'neutral',
+        };
+        $categoryGroup = match ($status) {
+            'payment_received', 'manual_payment', 'addons_updated' => 'payments',
+            default => 'bookings',
+        };
 
         $items[] = '
-            <article class="client-notification-item client-notification-item--' . $escape($statusClass) . ($isUnread ? ' is-unread' : ' is-read') . '" role="group" tabindex="0" data-notification-item data-notification-open data-read-status="' . $escape($readStatus) . '" data-notification-id="' . $escape((string) ($notification['id'] ?? 0)) . '" data-notification-title="' . $escape($title) . '" data-notification-message="' . $escape($message) . '" data-notification-reference="' . $escape($reference) . '" data-notification-time="' . $escape($timeLabel) . '" data-notification-status-label="' . $escape($statusLabel) . '" data-notification-event="' . $escape($eventLabel) . '" aria-label="Open notification: ' . $escape($title) . '">
+            <article
+                class="client-notification-item cn-tone--' . $tone . ' ' . ($isUnread ? 'is-unread' : 'is-read') . '"
+                role="group"
+                tabindex="0"
+                data-notification-item
+                data-notification-open
+                data-read-status="' . $escape($readStatus) . '"
+                data-notification-category="' . $escape($categoryGroup) . '"
+                data-notification-tone="' . $escape($tone) . '"
+                data-notification-id="' . $escape((string) ($notification['id'] ?? 0)) . '"
+                data-notification-title="' . $escape($title) . '"
+                data-notification-message="' . $escape($message) . '"
+                data-notification-reference="' . $escape($reference) . '"
+                data-notification-time="' . $escape($fullTimeLabel) . '"
+                data-notification-status-label="' . $escape($statusLabel) . '"
+                data-notification-event="' . $escape($eventLabel) . '"
+                data-notification-href="' . $escape($href) . '"
+                data-notification-icon="' . $escape($icon) . '"
+                aria-label="Open notification: ' . $escape($title) . '"
+            >
                 <span class="client-notification-item__icon" aria-hidden="true"><i class="bi ' . $escape($icon) . '"></i></span>
                 <div class="client-notification-item__body">
-                    <div class="client-notification-item__head">
-                        <div>
-                            <h2>' . ($isUnread ? '<span class="client-notification-dot" aria-hidden="true"></span>' : '') . $escape($title) . '</h2>
-                        </div>
+                    <div class="cn-item-top">
+                        <h2>' . $escape($title) . '</h2>
+                        <span class="cn-unread-dot" aria-hidden="true"></span>
+                        <span class="cn-type-pill cn-type-pill--' . $tone . '">' . $escape($statusLabel) . '</span>
                     </div>
                     <p class="client-notification-item__message">' . $escape($message) . '</p>
-                    <div class="client-notification-item__meta">
-                        <span>' . $escape($reference) . '</span>
-                        <span>' . $escape($timeLabel) . '</span>
-                        <span>' . $escape($statusLabel) . '</span>
+                    <div class="cn-item-foot">
+                        <span class="cn-ref-chip">' . $escape($reference) . '</span>
+                        <span class="cn-time-mobile">' . $escape($compactTime) . '</span>
                     </div>
                 </div>
-                <button class="notification-delete-button" type="button" data-delete-notification aria-label="Delete notification: ' . $escape($title) . '" title="Delete notification"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+                <div class="cn-item-aside">
+                    <span class="cn-time-desktop">' . $escape($compactTime) . '</span>
+                    <button class="notification-delete-button" type="button" data-delete-notification aria-label="Delete notification: ' . $escape($title) . '" title="Delete notification"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+                </div>
             </article>
         ';
     }
@@ -67,10 +104,10 @@ function emarioh_render_client_notification_items(array $notifications, callable
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Emarioh Catering Services Client Notifications</title>
     <?= emarioh_render_vendor_head_assets(); ?>
-    <link rel="stylesheet" href="assets/css/index.css?v=20260714f">
+    <link rel="stylesheet" href="assets/css/index.css?v=20261204a">
     <link rel="stylesheet" href="assets/css/pages/client-dashboard.css?v=20261119a">
     <link rel="stylesheet" href="assets/css/client-sidebar-parity.css?v=20261119a">
-    <link rel="stylesheet" href="assets/css/pages/client-notifications.css?v=20260903a">
+    <link rel="stylesheet" href="assets/css/pages/client-notifications.css?v=20261206a">
 </head>
 <body class="dashboard-page client-dashboard-page client-notifications-page client-page--sticky-topbar" data-auth-guard="client">
     <div class="dashboard-shell container-fluid">
@@ -125,9 +162,40 @@ function emarioh_render_client_notification_items(array $notifications, callable
 
                 <main class="dashboard-content client-dashboard-content">
                     <section class="client-notification-panel" aria-label="Notifications">
+                        <div class="cn-toolbar">
+                            <div class="cn-filters" role="group" aria-label="Filter notifications">
+                                <button class="cn-filter-chip is-active" type="button" data-cn-filter="all" aria-pressed="true">
+                                    <span>All</span>
+                                    <span class="cn-filter-chip__count" id="cnCountAll">0</span>
+                                </button>
+                                <button class="cn-filter-chip" type="button" data-cn-filter="unread" aria-pressed="false">
+                                    <span>Unread</span>
+                                    <span class="cn-filter-chip__count" id="cnCountUnread">0</span>
+                                </button>
+                                <button class="cn-filter-chip" type="button" data-cn-filter="bookings" aria-pressed="false">
+                                    <span>Bookings</span>
+                                    <span class="cn-filter-chip__count" id="cnCountBookings">0</span>
+                                </button>
+                                <button class="cn-filter-chip" type="button" data-cn-filter="payments" aria-pressed="false">
+                                    <span>Billing &amp; Add-ons</span>
+                                    <span class="cn-filter-chip__count" id="cnCountPayments">0</span>
+                                </button>
+                            </div>
+                            <button class="action-btn action-btn--ghost cn-mark-all-btn" type="button" id="markAllClientNotificationsReadBtn">
+                                <i class="bi bi-check2-all" aria-hidden="true"></i>
+                                <span>Mark all as read</span>
+                            </button>
+                        </div>
+
                         <div class="client-notification-list" data-notification-list>
                             <?= emarioh_render_client_notification_items($notifications, $escape) ?>
                         </div>
+
+                        <article class="client-notification-empty" id="clientNotificationsFilterEmpty" hidden>
+                            <span class="client-notification-empty__icon" aria-hidden="true"><i class="bi bi-check2-circle"></i></span>
+                            <h2 id="clientNotificationsFilterEmptyTitle">You&apos;re all caught up</h2>
+                            <p id="clientNotificationsFilterEmptyText">All your notifications have been read.</p>
+                        </article>
                     </section>
                 </main>
 
@@ -140,9 +208,12 @@ function emarioh_render_client_notification_items(array $notifications, callable
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content client-notification-modal__content">
                 <div class="modal-header client-notification-modal__header">
-                    <div>
-                        <span class="client-notification-modal__eyebrow" data-notification-modal-status>Booking Update</span>
-                        <h2 class="modal-title client-notification-modal__title" id="clientNotificationModalTitle" data-notification-modal-title>Notification</h2>
+                    <div class="cn-modal-head-wrap">
+                        <span class="cn-modal-icon" id="clientNotificationModalIcon" aria-hidden="true"><i class="bi bi-bell-fill"></i></span>
+                        <div>
+                            <span class="client-notification-modal__eyebrow" data-notification-modal-status>Booking Update</span>
+                            <h2 class="modal-title client-notification-modal__title" id="clientNotificationModalTitle" data-notification-modal-title>Notification</h2>
+                        </div>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
@@ -163,6 +234,13 @@ function emarioh_render_client_notification_items(array $notifications, callable
                         </div>
                     </div>
                 </div>
+                <div class="modal-footer client-notification-modal__footer">
+                    <button type="button" class="action-btn action-btn--ghost" data-bs-dismiss="modal">Close</button>
+                    <a href="client-my-bookings.php" class="action-btn action-btn--primary" id="clientNotificationModalActionLink">
+                        <span id="clientNotificationModalActionLabel">Open Page</span>
+                        <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+                    </a>
+                </div>
             </div>
         </div>
     </div>
@@ -175,7 +253,7 @@ function emarioh_render_client_notification_items(array $notifications, callable
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body client-notification-modal__body"><p>This notification will be removed from your list.</p></div>
-                <div class="modal-footer">
+                <div class="modal-footer client-notification-modal__footer">
                     <button class="action-btn action-btn--ghost" type="button" data-bs-dismiss="modal">Cancel</button>
                     <button class="action-btn btn-danger" type="button" data-confirm-notification-delete>Delete</button>
                 </div>
@@ -186,6 +264,6 @@ function emarioh_render_client_notification_items(array $notifications, callable
     <?= emarioh_render_vendor_runtime_assets(true); ?>
     <script src="assets/js/auth-api.js?v=20260419c"></script>
     <script src="assets/js/logout-confirmation.js?v=20260706c"></script>
-    <script src="assets/js/pages/client-notifications.js?v=20260714g"></script>
+    <script src="assets/js/pages/client-notifications.js?v=20261206a"></script>
 </body>
 </html>

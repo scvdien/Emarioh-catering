@@ -107,7 +107,7 @@ function emarioh_render_admin_notification_items(array $notifications, callable 
     <?= emarioh_render_vendor_head_assets(); ?>
     <link rel="stylesheet" href="assets/css/index.css?v=20261204a">
     <link rel="stylesheet" href="assets/css/admin-mobile-notification.css?v=20260714d">
-    <link rel="stylesheet" href="assets/css/pages/admin-notifications.css?v=20261204a">
+    <link rel="stylesheet" href="assets/css/pages/admin-notifications.css?v=20261206a">
 </head>
 <body class="admin-dashboard-page admin-notifications-page" data-auth-guard="admin">
     <div class="dashboard-shell container-fluid">
