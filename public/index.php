@@ -768,6 +768,11 @@ $hasPublicContactDetails = $publicContactServiceArea !== ''
                             </div>
 
                             <form class="contact-form" id="publicInquiryForm" action="api/inquiries/create.php" method="post">
+                                <input type="hidden" name="form_rendered_at" value="<?= time() ?>">
+                                <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;">
+                                    <label for="inquiryWebsiteUrl">Website</label>
+                                    <input type="text" id="inquiryWebsiteUrl" name="website_url" tabindex="-1" autocomplete="off">
+                                </div>
                                 <div class="contact-form__row">
                                     <label class="contact-field">
                                         <span>Name</span>
@@ -897,6 +902,6 @@ $hasPublicContactDetails = $publicContactServiceArea !== ''
     </footer>
 
     <?= emarioh_render_vendor_runtime_assets(false); ?>
-    <script src="assets/js/pages/public-page.js?v=20260412h"></script>
+    <script src="assets/js/pages/public-page.js?v=20261206a"></script>
 </body>
 </html>

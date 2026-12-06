@@ -9,6 +9,24 @@ $db = emarioh_db();
 emarioh_require_role('admin');
 
 $data = emarioh_request_data();
+$rawIds = is_array($data['ids'] ?? null) ? $data['ids'] : [];
+$ids = array_values(array_unique(array_filter(array_map('intval', $rawIds), static fn (int $id): bool => $id > 0)));
+
+if ($ids !== []) {
+    $placeholders = implode(', ', array_fill(0, count($ids), '?'));
+    $stmt = $db->prepare("DELETE FROM website_inquiries WHERE id IN ($placeholders)");
+    $stmt->execute($ids);
+    $deletedCount = $stmt->rowCount();
+
+    emarioh_success([
+        'message' => $deletedCount === 1
+            ? '1 inquiry deleted successfully.'
+            : $deletedCount . ' inquiries deleted successfully.',
+        'deleted_ids' => $ids,
+        'deleted_count' => $deletedCount,
+    ]);
+}
+
 $inquiryId = (int) ($data['inquiry_id'] ?? $data['id'] ?? 0);
 
 if ($inquiryId < 1) {
@@ -21,10 +39,6 @@ if ($inquiry === null) {
     emarioh_fail('The selected inquiry could not be found.', 404);
 }
 
-if ((string) ($inquiry['status'] ?? 'unread') !== 'read') {
-    emarioh_fail('Only read inquiries can be deleted right now.');
-}
-
 if (!emarioh_delete_website_inquiry($db, $inquiryId)) {
     emarioh_fail('The inquiry could not be deleted right now. Please try again.', 500);
 }
@@ -32,4 +46,6 @@ if (!emarioh_delete_website_inquiry($db, $inquiryId)) {
 emarioh_success([
     'message' => 'Inquiry deleted successfully.',
     'deleted_id' => $inquiryId,
+    'deleted_ids' => [$inquiryId],
+    'deleted_count' => 1,
 ]);

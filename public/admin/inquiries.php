@@ -14,7 +14,7 @@ $currentUser = emarioh_require_page_role('admin');
     <title>Emarioh Catering Services Website Inquiries</title>
     <?= emarioh_render_vendor_head_assets(); ?>
     <link rel="stylesheet" href="assets/css/index.css?v=20260903b">
-    <link rel="stylesheet" href="assets/css/pages/admin-messages.css?v=20260709c">
+    <link rel="stylesheet" href="assets/css/pages/admin-messages.css?v=20261206a">
     <link rel="stylesheet" href="assets/css/admin-mobile-notification.css?v=20260710d">
 </head>
 <body class="admin-dashboard-page admin-messages-page admin-inquiries-page" data-auth-guard="admin">
@@ -91,18 +91,49 @@ $currentUser = emarioh_require_page_role('admin');
                 <main class="dashboard-content">
                     <section class="content-grid">
                         <div class="content-main">
-                            <section class="surface-card surface-card--inbox">
-                                <div class="panel-heading panel-heading--stacked">
-                                    <div>
-                                        <p class="panel-heading__eyebrow">Inbox</p>
-                                        <h2>Customer inquiries</h2>
-                                        <p class="admin-message-section-note">Open a message to view the inquiry details and email the customer.</p>
+                            <section class="surface-card surface-card--inbox inq-panel">
+                                <div class="inq-toolbar">
+                                    <div class="inq-filters" role="group" aria-label="Filter inquiries">
+                                        <button class="inq-filter-chip is-active" type="button" data-inq-filter="all" aria-pressed="true">
+                                            <span>All</span>
+                                            <span class="inq-filter-chip__count" id="inqCountAll">0</span>
+                                        </button>
+                                        <button class="inq-filter-chip" type="button" data-inq-filter="unread" aria-pressed="false">
+                                            <span>Unread</span>
+                                            <span class="inq-filter-chip__count" id="inqCountUnread">0</span>
+                                        </button>
+                                        <button class="inq-filter-chip" type="button" data-inq-filter="read" aria-pressed="false">
+                                            <span>Read</span>
+                                            <span class="inq-filter-chip__count" id="inqCountRead">0</span>
+                                        </button>
+                                    </div>
+                                    <div class="inq-toolbar__right">
+                                        <label class="inq-search" for="adminInquirySearchInput">
+                                            <i class="bi bi-search" aria-hidden="true"></i>
+                                            <input type="search" id="adminInquirySearchInput" placeholder="Search sender, email, or message">
+                                        </label>
+                                        <button class="action-btn action-btn--ghost inq-mark-all-btn" type="button" id="adminInquiryMarkAllReadBtn" disabled>
+                                            <i class="bi bi-check2-all" aria-hidden="true"></i>
+                                            <span>Mark all read</span>
+                                        </button>
                                     </div>
                                 </div>
 
-                                <div class="admin-message-inbox-list" id="adminMessageInboxList"></div>
+                                <div class="inq-bulk-bar" id="adminInquiryBulkBar" hidden>
+                                    <label class="inq-select-all">
+                                        <input type="checkbox" id="adminInquirySelectAll">
+                                        <span id="adminInquirySelectedLabel">Select all</span>
+                                    </label>
+                                    <button class="action-btn action-btn--danger inq-bulk-delete-btn" type="button" id="adminInquiryBulkDeleteBtn" hidden>
+                                        <i class="bi bi-trash3" aria-hidden="true"></i>
+                                        <span id="adminInquiryBulkDeleteLabel">Delete Selected</span>
+                                    </button>
+                                </div>
 
-                                <div class="admin-message-empty" id="adminMessagesEmpty" hidden>
+                                <div class="admin-message-inbox-list inq-list" id="adminMessageInboxList"></div>
+
+                                <div class="admin-message-empty inq-empty" id="adminMessagesEmpty" hidden>
+                                    <span class="inq-empty__icon" aria-hidden="true"><i class="bi bi-envelope-check"></i></span>
                                     <h3>No website inquiries yet</h3>
                                     <p>Messages submitted from the public contact form will appear here.</p>
                                 </div>
@@ -160,6 +191,6 @@ $currentUser = emarioh_require_page_role('admin');
     <?= emarioh_render_vendor_runtime_assets(true); ?>
     <script src="assets/js/auth-api.js"></script>
     <script src="assets/js/logout-confirmation.js"></script>
-    <script src="assets/js/pages/admin-inquiries.js?v=20261106a"></script>
+    <script src="assets/js/pages/admin-inquiries.js?v=20261206a"></script>
 </body>
 </html>

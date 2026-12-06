@@ -441,7 +441,9 @@ if (contactForm && contactSubmitButton) {
         const payload = {
             name: String(formData.get("name") || "").trim(),
             email: String(formData.get("email") || "").trim(),
-            message: String(formData.get("message") || "").trim()
+            message: String(formData.get("message") || "").trim(),
+            website_url: String(formData.get("website_url") || "").trim(),
+            form_rendered_at: Number.parseInt(String(formData.get("form_rendered_at") || "0"), 10) || 0
         };
         const defaultButtonLabel = contactSubmitButton.textContent;
 
