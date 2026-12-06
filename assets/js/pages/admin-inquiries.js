@@ -12,12 +12,15 @@ document.addEventListener("DOMContentLoaded", () => {
     const bulkDeleteBtn = document.getElementById("adminInquiryBulkDeleteBtn");
     const bulkDeleteLabel = document.getElementById("adminInquiryBulkDeleteLabel");
 
+    const detailAvatar = document.getElementById("adminMessageDetailAvatar");
+    const detailStatusPill = document.getElementById("adminMessageDetailStatusPill");
     const detailTitle = document.getElementById("adminMessageDetailTitle");
     const detailContact = document.getElementById("adminMessageDetailContact");
     const detailList = document.getElementById("adminMessageDetailList");
     const detailMeta = document.getElementById("adminMessageDetailMeta");
     const topbarStatus = document.getElementById("adminMessagesTopbarStatus");
     const inboxCount = document.getElementById("adminMessagesInboxCount");
+    const copyEmailButton = document.getElementById("adminMessageCopyEmailButton");
     const emailLink = document.getElementById("adminMessageEmailLink");
     const deleteButton = document.getElementById("adminMessageDeleteButton");
     const modalElement = document.getElementById("adminInquiryModal");
@@ -46,6 +49,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let isDeletingMessage = false;
     let isLoading = false;
     let lastErrorMessage = "";
+    let copyResetTimer = null;
 
     function escapeHtml(value = "") {
         return String(value)
@@ -155,26 +159,60 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    function resetCopyEmailFeedback() {
+        if (copyResetTimer) {
+            window.clearTimeout(copyResetTimer);
+            copyResetTimer = null;
+        }
+        if (!copyEmailButton) return;
+        copyEmailButton.classList.remove("is-copied");
+        copyEmailButton.innerHTML = '<i class="bi bi-clipboard" aria-hidden="true"></i><span>Copy Email</span>';
+    }
+
+    function setCopyEmailActionState(isDisabled, emailValue = "") {
+        if (!copyEmailButton) return;
+        resetCopyEmailFeedback();
+        copyEmailButton.disabled = isDisabled;
+        copyEmailButton.classList.toggle("is-disabled", isDisabled);
+        copyEmailButton.dataset.copyEmail = isDisabled ? "" : emailValue;
+    }
+
+    async function copyTextToClipboard(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            await navigator.clipboard.writeText(text);
+            return;
+        }
+        const temp = document.createElement("textarea");
+        temp.value = text;
+        temp.setAttribute("readonly", "");
+        temp.style.position = "fixed";
+        temp.style.left = "-9999px";
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand("copy");
+        document.body.removeChild(temp);
+    }
+
     function setEmailActionState(isDisabled, href = "", disabledLabel = "Reply by Email") {
         if (!emailLink) return;
         if (isDisabled) {
             emailLink.removeAttribute("href");
             emailLink.setAttribute("aria-disabled", "true");
             emailLink.classList.add("is-disabled");
-            emailLink.textContent = disabledLabel;
+            emailLink.innerHTML = `<i class="bi bi-reply-fill" aria-hidden="true"></i><span>${escapeHtml(disabledLabel)}</span>`;
             return;
         }
         emailLink.setAttribute("href", href);
         emailLink.removeAttribute("aria-disabled");
         emailLink.classList.remove("is-disabled");
-        emailLink.textContent = "Reply by Email";
+        emailLink.innerHTML = '<i class="bi bi-reply-fill" aria-hidden="true"></i><span>Reply by Email</span>';
     }
 
-    function setDeleteActionState(isDisabled, label = "Delete Inquiry") {
+    function setDeleteActionState(isDisabled, label = "Delete") {
         if (!deleteButton) return;
         deleteButton.disabled = isDisabled;
         deleteButton.classList.toggle("is-disabled", isDisabled);
-        deleteButton.textContent = label;
+        deleteButton.innerHTML = `<i class="bi bi-trash3" aria-hidden="true"></i><span>${escapeHtml(label)}</span>`;
     }
 
     function setDeleteConfirmState(isDisabled, label = "Delete Inquiry") {
@@ -376,42 +414,75 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!detailTitle || !detailContact || !detailList || !detailMeta) return;
 
         if (!message) {
+            if (detailAvatar) {
+                detailAvatar.textContent = "IN";
+                detailAvatar.classList.remove("is-unread");
+            }
+            if (detailStatusPill) {
+                detailStatusPill.hidden = true;
+            }
             detailTitle.textContent = "No inquiry selected";
             detailContact.textContent = "Choose an inquiry from the inbox to view the customer email and full message.";
             detailMeta.innerHTML = "";
             detailList.innerHTML = '<p class="admin-message-empty-detail">Select an inquiry from the list to see the complete customer message.</p>';
+            setCopyEmailActionState(true);
             setEmailActionState(true);
             setDeleteActionState(true);
             return;
         }
 
         const normalizedStatus = normalizeStatus(message.status);
+        const isUnread = normalizedStatus === "unread";
         const statusMeta = getStatusMeta(normalizedStatus);
         const emailValue = String(message.email || "").trim();
+        const mobileValue = String(message.mobile || "").trim();
+        const categoryValue = String(message.category || "").trim() || "Event Inquiry";
+        const refValue = String(message.reference || "").trim();
         const mailtoHref = emailValue ? buildMailtoHref(message) : "";
         const submittedLabel = formatDateTime(message.submittedAt);
 
+        if (detailAvatar) {
+            detailAvatar.textContent = getInitials(message.name);
+            detailAvatar.classList.toggle("is-unread", isUnread);
+        }
+
+        if (detailStatusPill) {
+            detailStatusPill.hidden = false;
+            detailStatusPill.textContent = statusMeta.label;
+            detailStatusPill.className = `inq-modal__status-pill ${isUnread ? "is-unread" : "is-read"}`;
+        }
+
         detailTitle.textContent = message.name;
         if (emailValue) {
-            detailContact.innerHTML = `<a class="admin-message-detail-email" href="${escapeHtml(mailtoHref)}">${escapeHtml(emailValue)}</a>`;
+            detailContact.innerHTML = `<a class="inq-modal__email-link" href="${escapeHtml(mailtoHref)}"><i class="bi bi-envelope" aria-hidden="true"></i><span>${escapeHtml(emailValue)}</span></a>`;
         } else {
             detailContact.textContent = "No email provided by the client.";
         }
-        detailMeta.innerHTML = `
-            <span class="admin-message-detail-meta__item admin-message-detail-meta__item--status">${escapeHtml(statusMeta.label)}</span>
-            <span class="admin-message-detail-meta__divider" aria-hidden="true">&bull;</span>
-            <span class="admin-message-detail-meta__item">${escapeHtml(submittedLabel)}</span>
-            <span class="admin-message-detail-meta__divider" aria-hidden="true">&bull;</span>
-            <span class="admin-message-detail-meta__item">${escapeHtml(message.reference || "Website Inquiry")}</span>
-        `;
+
+        const metaParts = [];
+        if (submittedLabel) {
+            metaParts.push(`<span class="inq-modal__meta-item"><i class="bi bi-clock" aria-hidden="true"></i><span>${escapeHtml(submittedLabel)}</span></span>`);
+        }
+        if (categoryValue) {
+            metaParts.push(`<span class="inq-modal__meta-item"><i class="bi bi-tag" aria-hidden="true"></i><span>${escapeHtml(categoryValue)}</span></span>`);
+        }
+        if (mobileValue) {
+            metaParts.push(`<span class="inq-modal__meta-item"><i class="bi bi-telephone" aria-hidden="true"></i><span>${escapeHtml(mobileValue)}</span></span>`);
+        }
+        if (refValue) {
+            metaParts.push(`<span class="inq-modal__ref-pill">${escapeHtml(refValue)}</span>`);
+        }
+        detailMeta.innerHTML = metaParts.join("");
+
         detailList.innerHTML = `
-            <div class="admin-inquiry-message-card">
-                <p class="admin-inquiry-message-card__copy">${escapeHtml(message.message)}</p>
+            <div class="inq-modal__message-box">
+                <p class="inq-modal__message-copy">${escapeHtml(message.message)}</p>
             </div>
         `;
 
+        setCopyEmailActionState(!emailValue, emailValue);
         setEmailActionState(!emailValue, mailtoHref, "No email provided");
-        setDeleteActionState(false, "Delete Inquiry");
+        setDeleteActionState(false, "Delete");
     }
 
     function renderAll() {
@@ -662,6 +733,22 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
+    copyEmailButton?.addEventListener("click", async () => {
+        const email = String(copyEmailButton.dataset.copyEmail || "").trim();
+        if (!email || copyEmailButton.disabled) return;
+        try {
+            await copyTextToClipboard(email);
+            if (copyResetTimer) {
+                window.clearTimeout(copyResetTimer);
+            }
+            copyEmailButton.classList.add("is-copied");
+            copyEmailButton.innerHTML = '<i class="bi bi-check2" aria-hidden="true"></i><span>Copied!</span>';
+            copyResetTimer = window.setTimeout(() => {
+                resetCopyEmailFeedback();
+            }, 1800);
+        } catch (_) {}
+    });
+
     deleteButton?.addEventListener("click", () => {
         const selectedMessage = getSelectedMessage();
         if (selectedMessage) {
@@ -674,6 +761,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     modalElement?.addEventListener("hidden.bs.modal", () => {
+        resetCopyEmailFeedback();
         selectedMessageId = "";
         renderAll();
     });

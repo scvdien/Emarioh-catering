@@ -2192,3 +2192,361 @@ body.admin-messages-page {
         display: none;
     }
 }
+
+/* =========================================================
+   Redesigned Admin Website Inquiry Detail Modal
+   ========================================================= */
+.admin-inquiries-page .inq-modal__dialog {
+    max-width: 680px;
+}
+
+.admin-inquiries-page .inq-modal {
+    border: 1px solid rgba(231, 223, 209, 0.96);
+    border-radius: 1.45rem;
+    background: #FFFFFF;
+    box-shadow: 0 28px 64px rgba(31, 41, 35, 0.18);
+    overflow: hidden;
+}
+
+.admin-inquiries-page .inq-modal__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.25rem 1.45rem 1.1rem;
+    border-bottom: 1px solid rgba(231, 223, 209, 0.85);
+    background: #FCF9F4;
+}
+
+.admin-inquiries-page .inq-modal__sender {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.9rem;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.admin-inquiries-page .inq-modal__avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2.85rem;
+    height: 2.85rem;
+    border-radius: 0.9rem;
+    background: rgba(31, 59, 47, 0.09);
+    color: #1F3B2F;
+    font-size: 0.88rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    margin-top: 0.05rem;
+}
+
+.admin-inquiries-page .inq-modal__avatar.is-unread {
+    background: rgba(201, 162, 74, 0.18);
+    color: #845B0E;
+}
+
+.admin-inquiries-page .inq-modal__identity {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.admin-inquiries-page .inq-modal__title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.admin-inquiries-page .inq-modal__title {
+    margin: 0;
+    max-width: none;
+    color: #211A16;
+    font-family: "Manrope", sans-serif;
+    font-size: 1.32rem;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    word-break: break-word;
+}
+
+.admin-inquiries-page .inq-modal__status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.18rem 0.58rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    line-height: 1.3;
+    flex-shrink: 0;
+}
+
+.admin-inquiries-page .inq-modal__status-pill.is-read {
+    background: rgba(31, 59, 47, 0.1);
+    color: #1F3B2F;
+}
+
+.admin-inquiries-page .inq-modal__status-pill.is-unread {
+    background: rgba(201, 162, 74, 0.2);
+    color: #8C600E;
+}
+
+.admin-inquiries-page .inq-modal__contact {
+    margin: 0.28rem 0 0;
+    color: #776659;
+    font-size: 0.86rem;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.admin-inquiries-page .inq-modal__email-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: #6B5849;
+    text-decoration: none;
+    word-break: break-all;
+    transition: color 0.16s ease;
+}
+
+.admin-inquiries-page .inq-modal__email-link:hover {
+    color: #1F3B2F;
+    text-decoration: underline;
+}
+
+.admin-inquiries-page .inq-modal__close {
+    width: 2.15rem;
+    height: 2.15rem;
+    margin: 0;
+    border: 1px solid rgba(95, 71, 53, 0.12);
+    border-radius: 999px;
+    background-color: #FFFFFF;
+    flex-shrink: 0;
+    opacity: 0.78;
+    transition: opacity 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.admin-inquiries-page .inq-modal__close:hover {
+    opacity: 1;
+    border-color: rgba(31, 59, 47, 0.28);
+    background-color: #F4EFE6;
+}
+
+.admin-inquiries-page .inq-modal__body {
+    padding: 1.1rem 1.45rem 1.35rem;
+    background: #FFFFFF;
+}
+
+.admin-inquiries-page .inq-modal__meta-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.95rem;
+    margin-bottom: 1.05rem;
+    padding-bottom: 0.9rem;
+    border-bottom: 1px solid rgba(231, 223, 209, 0.72);
+}
+
+.admin-inquiries-page .inq-modal__meta-strip:empty {
+    display: none;
+}
+
+.admin-inquiries-page .inq-modal__meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.36rem;
+    color: #6E5F52;
+    font-size: 0.79rem;
+    font-weight: 600;
+}
+
+.admin-inquiries-page .inq-modal__meta-item i {
+    color: #A18B75;
+    font-size: 0.82rem;
+}
+
+.admin-inquiries-page .inq-modal__ref-pill {
+    display: inline-flex;
+    align-items: center;
+    margin-left: auto;
+    padding: 0.2rem 0.58rem;
+    border: 1px solid rgba(95, 71, 53, 0.13);
+    border-radius: 0.45rem;
+    background: #FAF6EE;
+    color: #6B5A4C;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.admin-inquiries-page .inq-modal__section-label {
+    margin-bottom: 0.48rem;
+    color: #8F7E6E;
+    font-size: 0.69rem;
+    font-weight: 800;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+}
+
+.admin-inquiries-page .inq-modal__message-box {
+    padding: 1.15rem 1.25rem;
+    border: 1px solid rgba(231, 223, 209, 0.92);
+    border-radius: 1rem;
+    background: #FAF7F1;
+    max-height: 44vh;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+.admin-inquiries-page .inq-modal__message-copy {
+    margin: 0;
+    color: #2E2620;
+    font-size: 0.94rem;
+    font-weight: 400;
+    line-height: 1.68;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.admin-inquiries-page .inq-modal__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.95rem 1.45rem;
+    border-top: 1px solid rgba(231, 223, 209, 0.85);
+    background: #FCF9F4;
+}
+
+.admin-inquiries-page .inq-modal__footer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+    margin-left: auto;
+}
+
+.admin-inquiries-page .inq-modal__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.42rem;
+    min-height: 2.5rem;
+    padding: 0.5rem 1.05rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.admin-inquiries-page .inq-modal__btn:hover:not(:disabled):not(.is-disabled) {
+    transform: translateY(-1px);
+}
+
+.admin-inquiries-page .inq-modal__btn:disabled,
+.admin-inquiries-page .inq-modal__btn.is-disabled {
+    opacity: 0.48;
+    pointer-events: none;
+}
+
+.admin-inquiries-page .inq-modal__btn--danger-ghost {
+    border-color: rgba(184, 86, 69, 0.24);
+    background: transparent;
+    color: #B24433;
+}
+
+.admin-inquiries-page .inq-modal__btn--danger-ghost:hover {
+    border-color: rgba(184, 86, 69, 0.45);
+    background: rgba(184, 86, 69, 0.09);
+    color: #973526;
+}
+
+.admin-inquiries-page .inq-modal__btn--secondary {
+    border-color: rgba(95, 71, 53, 0.2);
+    background: #FFFFFF;
+    color: #3D322B;
+}
+
+.admin-inquiries-page .inq-modal__btn--secondary:hover {
+    border-color: rgba(31, 59, 47, 0.35);
+    background: #F6F2EA;
+    color: #1F3B2F;
+}
+
+.admin-inquiries-page .inq-modal__btn--secondary.is-copied {
+    border-color: rgba(31, 59, 47, 0.35);
+    background: #EAF4EE;
+    color: #1F3B2F;
+}
+
+.admin-inquiries-page .inq-modal__btn--primary {
+    border-color: #1F3B2F;
+    background: #1F3B2F;
+    color: #FFFDF8;
+    padding-left: 1.2rem;
+    padding-right: 1.2rem;
+    box-shadow: 0 6px 16px rgba(31, 59, 47, 0.18);
+}
+
+.admin-inquiries-page .inq-modal__btn--primary:hover {
+    border-color: #2A4E3E;
+    background: #2A4E3E;
+    color: #FFFFFF;
+}
+
+@media (max-width: 767.98px) {
+    .admin-inquiries-page .inq-modal__header {
+        padding: 1rem 1rem 0.9rem;
+    }
+
+    .admin-inquiries-page .inq-modal__avatar {
+        width: 2.35rem;
+        height: 2.35rem;
+        border-radius: 0.75rem;
+        font-size: 0.78rem;
+    }
+
+    .admin-inquiries-page .inq-modal__title {
+        font-size: 1.12rem;
+    }
+
+    .admin-inquiries-page .inq-modal__body {
+        padding: 0.95rem 1rem 1.1rem;
+    }
+
+    .admin-inquiries-page .inq-modal__ref-pill {
+        margin-left: 0;
+    }
+
+    .admin-inquiries-page .inq-modal__message-box {
+        padding: 0.95rem 1rem;
+    }
+
+    .admin-inquiries-page .inq-modal__footer {
+        flex-direction: column-reverse;
+        align-items: stretch;
+        padding: 0.85rem 1rem 1rem;
+        gap: 0.55rem;
+    }
+
+    .admin-inquiries-page .inq-modal__footer-actions {
+        margin-left: 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+    }
+
+    .admin-inquiries-page .inq-modal__btn {
+        width: 100%;
+        padding: 0.54rem 0.75rem;
+        font-size: 0.8rem;
+    }
+}

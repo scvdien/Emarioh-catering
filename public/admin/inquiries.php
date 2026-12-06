@@ -14,7 +14,7 @@ $currentUser = emarioh_require_page_role('admin');
     <title>Emarioh Catering Services Website Inquiries</title>
     <?= emarioh_render_vendor_head_assets(); ?>
     <link rel="stylesheet" href="assets/css/index.css?v=20260903b">
-    <link rel="stylesheet" href="assets/css/pages/admin-messages.css?v=20261206a">
+    <link rel="stylesheet" href="assets/css/pages/admin-messages.css?v=20261206b">
     <link rel="stylesheet" href="assets/css/admin-mobile-notification.css?v=20260710d">
 </head>
 <body class="admin-dashboard-page admin-messages-page admin-inquiries-page" data-auth-guard="admin">
@@ -148,22 +148,43 @@ $currentUser = emarioh_require_page_role('admin');
     </div>
 
     <div class="modal fade" id="adminInquiryModal" tabindex="-1" aria-labelledby="adminMessageDetailTitle" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable admin-inquiry-modal__dialog">
-            <div class="modal-content admin-inquiry-modal">
-                <div class="modal-header admin-inquiry-modal__header">
-                    <div>
-                        <h2 class="modal-title" id="adminMessageDetailTitle">No inquiry selected</h2>
-                        <p class="admin-message-detail-contact" id="adminMessageDetailContact">Choose an inquiry from the inbox to view the customer email and full message.</p>
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable admin-inquiry-modal__dialog inq-modal__dialog">
+            <div class="modal-content admin-inquiry-modal inq-modal">
+                <div class="modal-header admin-inquiry-modal__header inq-modal__header">
+                    <div class="inq-modal__sender">
+                        <span class="inq-modal__avatar" id="adminMessageDetailAvatar" aria-hidden="true">IN</span>
+                        <div class="inq-modal__identity">
+                            <div class="inq-modal__title-row">
+                                <h2 class="modal-title inq-modal__title" id="adminMessageDetailTitle">No inquiry selected</h2>
+                                <span class="inq-modal__status-pill" id="adminMessageDetailStatusPill" hidden>Read</span>
+                            </div>
+                            <p class="admin-message-detail-contact inq-modal__contact" id="adminMessageDetailContact">Choose an inquiry from the inbox to view the customer email and full message.</p>
+                        </div>
                     </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close inq-modal__close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
-                <div class="modal-body admin-inquiry-modal__body">
-                    <div class="admin-message-detail-meta admin-message-detail-meta--simple" id="adminMessageDetailMeta"></div>
-                    <div class="screen-message-list" id="adminMessageDetailList"></div>
+                <div class="modal-body admin-inquiry-modal__body inq-modal__body">
+                    <div class="inq-modal__meta-strip" id="adminMessageDetailMeta"></div>
+                    <div class="inq-modal__message-section">
+                        <div class="inq-modal__section-label">Inquiry Message</div>
+                        <div class="screen-message-list inq-modal__message-list" id="adminMessageDetailList"></div>
+                    </div>
                 </div>
-                <div class="modal-footer admin-inquiry-modal__footer">
-                    <button class="admin-message-action admin-message-action--danger" type="button" id="adminMessageDeleteButton">Delete Inquiry</button>
-                    <a class="admin-message-action admin-message-action--primary" href="#" id="adminMessageEmailLink">Reply by Email</a>
+                <div class="modal-footer admin-inquiry-modal__footer inq-modal__footer">
+                    <button class="inq-modal__btn inq-modal__btn--danger-ghost" type="button" id="adminMessageDeleteButton">
+                        <i class="bi bi-trash3" aria-hidden="true"></i>
+                        <span>Delete</span>
+                    </button>
+                    <div class="inq-modal__footer-actions">
+                        <button class="inq-modal__btn inq-modal__btn--secondary" type="button" id="adminMessageCopyEmailButton">
+                            <i class="bi bi-clipboard" aria-hidden="true"></i>
+                            <span>Copy Email</span>
+                        </button>
+                        <a class="inq-modal__btn inq-modal__btn--primary" href="#" id="adminMessageEmailLink">
+                            <i class="bi bi-reply-fill" aria-hidden="true"></i>
+                            <span>Reply by Email</span>
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>
@@ -191,6 +212,6 @@ $currentUser = emarioh_require_page_role('admin');
     <?= emarioh_render_vendor_runtime_assets(true); ?>
     <script src="assets/js/auth-api.js"></script>
     <script src="assets/js/logout-confirmation.js"></script>
-    <script src="assets/js/pages/admin-inquiries.js?v=20261206a"></script>
+    <script src="assets/js/pages/admin-inquiries.js?v=20261206b"></script>
 </body>
 </html>
