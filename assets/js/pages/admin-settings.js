@@ -2638,7 +2638,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     serviceCardsForm?.addEventListener("input", (event) => {
         if (event.target instanceof HTMLInputElement && event.target.matches("[data-service-image-input]")) {
-            updateServiceImagePreview(event.target);
+            return;
         }
         setServiceCardsChanged(true);
     });
@@ -2646,6 +2646,9 @@ document.addEventListener("DOMContentLoaded", () => {
     serviceCardsForm?.addEventListener("change", (event) => {
         if (event.target instanceof HTMLInputElement && event.target.matches("[data-service-image-input]")) {
             updateServiceImagePreview(event.target);
+            if (window.innerWidth >= 1200 && window.scrollY > 0) {
+                window.scrollTo(0, 0);
+            }
         }
         setServiceCardsChanged(true);
     });

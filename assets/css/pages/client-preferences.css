@@ -385,13 +385,13 @@ button {
 
 .topbar-copy__title {
     margin: 0;
-    color: var(--accent);
-    font-family: "Manrope", sans-serif;
-    font-size: 0.96rem;
-    font-weight: 800;
-    letter-spacing: 0.09em;
-    line-height: 1.1;
-    text-transform: uppercase;
+    color: #2e2e2e;
+    font-family: "Cormorant Garamond", serif;
+    font-size: clamp(1.8rem, 3vw, 1.95rem);
+    font-weight: 700;
+    letter-spacing: 0;
+    line-height: 0.95;
+    text-transform: none;
 }
 
 .dashboard-content {
@@ -833,7 +833,9 @@ button {
     }
 
     .topbar-copy__title {
-        font-size: 0.92rem;
+        font-size: clamp(1.6rem, 7.5vw, 1.95rem);
+        line-height: 0.96;
+        white-space: nowrap;
     }
 
     .panel-heading h2 {
@@ -1118,7 +1120,9 @@ button {
     }
 
     .topbar-copy__title {
-        font-size: 0.92rem;
+        font-size: clamp(1.6rem, 7.5vw, 1.95rem);
+        line-height: 0.96;
+        white-space: nowrap;
     }
 
     .panel-heading h2 {
@@ -2613,7 +2617,13 @@ button {
 
 /* Client account settings page refinement */
 .client-settings-page .dashboard-topbar .topbar-copy__title {
-    color: var(--accent);
+    color: #2e2e2e;
+    font-family: "Cormorant Garamond", serif;
+    font-size: clamp(1.8rem, 3vw, 1.95rem);
+    font-weight: 700;
+    letter-spacing: 0;
+    line-height: 0.95;
+    text-transform: none;
 }
 
 .client-settings-page .settings-panel {

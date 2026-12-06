@@ -219,6 +219,8 @@ CREATE TABLE IF NOT EXISTS `booking_requests` (
     `event_type` VARCHAR(150) NOT NULL,
     `event_date` DATE NOT NULL,
     `event_time` TIME NOT NULL,
+    `coordination_date` DATE DEFAULT NULL,
+    `coordination_time` TIME DEFAULT NULL,
     `guest_count` INT UNSIGNED NOT NULL,
     `venue_option` ENUM('own', 'emarioh') NOT NULL DEFAULT 'own',
     `venue_name` VARCHAR(255) NOT NULL,
@@ -265,6 +267,28 @@ CREATE TABLE IF NOT EXISTS `booking_requests` (
     CONSTRAINT `fk_booking_requests_reviewer`
         FOREIGN KEY (`reviewed_by_user_id`) REFERENCES `users` (`id`)
         ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `booking_addons` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `booking_id` BIGINT UNSIGNED NOT NULL,
+    `addon_key` VARCHAR(64) DEFAULT NULL,
+    `item_name` VARCHAR(150) NOT NULL,
+    `specs_note` VARCHAR(255) DEFAULT NULL,
+    `quantity` INT UNSIGNED NOT NULL DEFAULT 1,
+    `unit_price` DECIMAL(12,2) DEFAULT NULL,
+    `line_total` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    `status` ENUM('requested', 'priced') NOT NULL DEFAULT 'requested',
+    `requested_by` ENUM('client', 'admin') NOT NULL DEFAULT 'admin',
+    `created_by_user_id` INT UNSIGNED DEFAULT NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_booking_addons_booking` (`booking_id`),
+    KEY `idx_booking_addons_status` (`status`),
+    CONSTRAINT `fk_booking_addons_booking`
+        FOREIGN KEY (`booking_id`) REFERENCES `booking_requests` (`id`)
+        ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `booking_status_logs` (

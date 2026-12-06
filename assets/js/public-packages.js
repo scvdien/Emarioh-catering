@@ -11,32 +11,32 @@
 
     const fallbackPerHeadPackages = [
         {
-            name: "All Occasions 350 / Head",
-            guestLabel: "Minimum of 50 persons",
-            rateLabel: "PHP 350/HEAD",
-            description: "Emarioh Rate for All Occasions",
-            inclusions: ["Rice", "Chicken", "Pork", "Noodles/Pasta (Choose 1)", "Vegetables/Salad (Choose 1)", "Beverage"]
-        },
-        {
-            name: "All Occasions 400 / Head",
-            guestLabel: "Minimum of 50 persons",
-            rateLabel: "PHP 400/HEAD",
-            description: "Emarioh Rate for All Occasions",
-            inclusions: ["Rice", "Chicken", "Pork", "Fish", "Vegetables/Salad (Choose 1)", "Beverage"]
-        },
-        {
             name: "All Occasions 500 / Head",
             guestLabel: "Minimum of 50 persons",
             rateLabel: "PHP 500/HEAD",
             description: "Emarioh Rate for All Occasions",
-            inclusions: ["Rice", "Soup", "Chicken", "Pork", "Fish", "Vegetables/Salad (Choose 1)", "Beverage", "Dessert"]
+            inclusions: ["Rice", "Chicken", "Pork", "Noodles/Pasta (Choose 1)", "Vegetable/Salad (Choose 1)", "Beverage"]
         },
         {
             name: "All Occasions 600 / Head",
             guestLabel: "Minimum of 50 persons",
             rateLabel: "PHP 600/HEAD",
             description: "Emarioh Rate for All Occasions",
-            inclusions: ["Rice", "Soup", "Chicken", "Pork", "Fish", "Noodles/Pasta (Choose 1)", "Vegetables/Salad (Choose 1)", "2 Kinds of Beverage", "Dessert"]
+            inclusions: ["Rice", "Chicken", "Pork", "Fish", "Vegetable/Salad (Choose 1)", "Beverage"]
+        },
+        {
+            name: "All Occasions 700 / Head",
+            guestLabel: "Minimum of 50 persons",
+            rateLabel: "PHP 700/HEAD",
+            description: "Emarioh Rate for All Occasions",
+            inclusions: ["Rice", "Soup", "Chicken", "Pork", "Fish", "Vegetable/Salad (Choose 1)", "Beverage", "Dessert"]
+        },
+        {
+            name: "All Occasions 1,000 / Head",
+            guestLabel: "Minimum of 50 persons",
+            rateLabel: "PHP 1,000/HEAD",
+            description: "Emarioh Rate for All Occasions",
+            inclusions: ["Rice", "Soup", "Chicken", "Pork", "Fish", "Beef", "Noodles/Pasta (Choose 1)", "Vegetable/Salad (Choose 1)", "Two kinds of Beverage (Unlimited)", "Dessert"]
         }
     ];
 

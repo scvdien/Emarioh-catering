@@ -172,9 +172,9 @@ $clientHeroCardStyle = $clientHeroImageUrl !== ''
     <script>
         window.EmariohServerPackageCatalog = <?= $packageCatalogJson ?>;
     </script>
-    <script src="assets/js/package-catalog.js?v=20260412c"></script>
+    <script src="assets/js/package-catalog.js?v=20261204b"></script>
     <script src="assets/js/payment-settings-store.js?v=20260412a"></script>
-    <script src="assets/js/client-portal-state.js?v=20260903b"></script>
-    <script src="assets/js/pages/client-dashboard.js?v=20260709a"></script>
+    <script src="assets/js/client-portal-state.js?v=20261204a"></script>
+    <script src="assets/js/pages/client-dashboard.js?v=20261204a"></script>
 </body>
 </html>

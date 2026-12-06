@@ -28,7 +28,7 @@ $currentUser = emarioh_require_page_role('admin');
                         </span>
                         <div class="sidebar-brand__copy">
                             <span class="sidebar-brand__name">Emarioh</span>
-                            <span class="sidebar-brand__sub">Catering Services</span>
+                            <span class="sidebar-brand__sub">Admin Portal</span>
                         </div>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
@@ -37,13 +37,13 @@ $currentUser = emarioh_require_page_role('admin');
                 <div class="offcanvas-body p-0">
                     <div class="sidebar-inner d-flex flex-column h-100">
                         <div class="sidebar-brand">
-                            <a href="index.php" class="sidebar-brand__link text-decoration-none" id="dashboardSidebarLabel" aria-label="Emarioh Catering Services Admin Dashboard">
+                            <a href="index.php" class="sidebar-brand__link text-decoration-none" id="dashboardSidebarLabel" aria-label="Emarioh Catering Services Admin Portal">
                                 <span class="sidebar-brand__frame">
                                     <img src="assets/images/logo.jpg" alt="Emarioh Catering Services" class="sidebar-brand__logo">
                                 </span>
                                 <span class="sidebar-brand__copy">
                                     <span class="sidebar-brand__name">Emarioh</span>
-                                    <span class="sidebar-brand__sub">Catering Services</span>
+                                    <span class="sidebar-brand__sub">Admin Portal</span>
                                 </span>
                             </a>
                         </div>

@@ -777,8 +777,12 @@ if ($downloadPdf) {
 </head>
 <body>
     <main class="receipt-shell">
+        <?php
+            $backHref = $currentUserRole === 'admin' ? 'admin-payments.php' : 'client-billing.php';
+            $backLabel = $currentUserRole === 'admin' ? 'Back To Payments' : 'Back To Billing';
+        ?>
         <div class="receipt-actions">
-            <a class="client-action-button client-action-button--secondary" href="client-billing.php">Back To Billing</a>
+            <a class="client-action-button client-action-button--secondary" href="<?= $escape($backHref) ?>"><?= $escape($backLabel) ?></a>
             <a class="client-action-button client-action-button--primary" href="client-payment-receipt.php?invoice=<?= rawurlencode($invoiceNumber) ?>&amp;receipt=<?= (int) ($receipt['id'] ?? 0) ?>&amp;download=1">Download PDF</a>
         </div>
 

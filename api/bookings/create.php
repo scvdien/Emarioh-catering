@@ -8,6 +8,7 @@ emarioh_require_method('POST');
 $db = emarioh_db();
 $currentUser = emarioh_require_role('client');
 $data = emarioh_request_data();
+emarioh_ensure_booking_addons_table($db);
 
 $blockingBooking = emarioh_find_client_active_upcoming_booking($db, (int) $currentUser['id']);
 
@@ -39,13 +40,16 @@ $primaryMobile = emarioh_normalize_mobile((string) ($data['primary_mobile'] ?? '
 $primaryEmail = strtolower(trim((string) ($data['primary_email'] ?? '')));
 $alternateContact = trim((string) ($data['alternate_contact'] ?? ''));
 $eventNotes = trim((string) ($data['event_notes'] ?? ''));
+$requestedAddons = is_array($data['requested_addons'] ?? null) ? $data['requested_addons'] : [];
 
 if ($eventType === '') {
     emarioh_fail('Please select an event type.');
 }
 
-$eventDate = DateTimeImmutable::createFromFormat('Y-m-d', $eventDateValue);
+$eventDate = DateTimeImmutable::createFromFormat('!Y-m-d', $eventDateValue);
 $today = new DateTimeImmutable('today');
+$minEventDate = emarioh_booking_minimum_event_date();
+$minPrepDays = emarioh_booking_min_prep_days();
 
 if (!$eventDate || $eventDate->format('Y-m-d') !== $eventDateValue) {
     emarioh_fail('Please choose a valid event date.');
@@ -53,6 +57,14 @@ if (!$eventDate || $eventDate->format('Y-m-d') !== $eventDateValue) {
 
 if ($eventDate < $today) {
     emarioh_fail('Please choose an event date that is not in the past.');
+}
+
+if ($eventDate < $minEventDate) {
+    emarioh_fail(sprintf(
+        'Events require at least %d full days of preparation before the event date (earliest available: %s).',
+        $minPrepDays,
+        $minEventDate->format('F j, Y')
+    ));
 }
 
 if (emarioh_booking_date_has_conflict($db, $eventDateValue)) {
@@ -63,6 +75,23 @@ $eventTime = DateTimeImmutable::createFromFormat('H:i', $eventTimeValue);
 
 if (!$eventTime || $eventTime->format('H:i') !== $eventTimeValue) {
     emarioh_fail('Please choose a valid event start time.');
+}
+
+if ($packageSelectionValue === '' || $packageLabel === '') {
+    emarioh_fail('Please choose a package before submitting your request.');
+}
+
+$packageCode = trim((string) explode('::', $packageSelectionValue, 2)[0]);
+$packageRecord = emarioh_find_service_package_by_code($db, $packageCode);
+
+if ($packageRecord !== null && strtolower(trim((string) ($packageRecord['group_key'] ?? ''))) === 'celebration') {
+    $resolvedCelebrationGuests = emarioh_parse_guest_count_hint($packageTierLabel);
+    if ($resolvedCelebrationGuests === null) {
+        $resolvedCelebrationGuests = emarioh_parse_guest_count_hint((string) ($packageRecord['guest_label'] ?? ''));
+    }
+    $guestCount = $resolvedCelebrationGuests !== null && $resolvedCelebrationGuests >= 50
+        ? $resolvedCelebrationGuests
+        : 50;
 }
 
 if ($guestCount < 50) {
@@ -81,10 +110,6 @@ if ($venueName === '') {
     emarioh_fail('Please provide the venue or event location.');
 }
 
-if ($packageSelectionValue === '' || $packageLabel === '') {
-    emarioh_fail('Please choose a package before submitting your request.');
-}
-
 if ($primaryContact === '') {
     emarioh_fail('Please provide the main contact name.');
 }
@@ -96,9 +121,6 @@ if (!emarioh_is_valid_mobile($primaryMobile)) {
 if ($primaryEmail !== '' && filter_var($primaryEmail, FILTER_VALIDATE_EMAIL) === false) {
     emarioh_fail('Please enter a valid email address.');
 }
-
-$packageCode = trim((string) explode('::', $packageSelectionValue, 2)[0]);
-$packageRecord = emarioh_find_service_package_by_code($db, $packageCode);
 
 if ($packageRecord !== null) {
     $currentPackageAllowsDownPayment = (int) ($packageRecord['allow_down_payment'] ?? 0) === 1;
@@ -216,6 +238,10 @@ try {
     ]);
 
     $bookingId = (int) $db->lastInsertId();
+
+    if ($requestedAddons !== []) {
+        emarioh_insert_client_requested_addons($db, $bookingId, (int) $currentUser['id'], $requestedAddons);
+    }
 
     emarioh_log_booking_status(
         $db,

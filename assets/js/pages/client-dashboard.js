@@ -261,36 +261,36 @@ function initializePackageSelector() {
     const packageCatalog = {
         "per-head": [
             {
-                value: "PHP 350/head",
-                label: "PHP 350 / head",
-                meta: "Per-head",
-                badge: "50 pax minimum",
-                description: "Rice, chicken, pork, pasta, vegetables, beverage",
-                tags: ["Min. 50 pax", "Buffet-ready"]
-            },
-            {
-                value: "PHP 400/head",
-                label: "PHP 400 / head",
-                meta: "Per-head",
-                badge: "50 pax minimum",
-                description: "Rice, chicken, pork, fish, vegetables, beverage",
-                tags: ["Fish included", "Min. 50 pax"]
-            },
-            {
                 value: "PHP 500/head",
                 label: "PHP 500 / head",
                 meta: "Per-head",
                 badge: "50 pax minimum",
-                description: "Rice, soup, chicken, pork, fish, vegetables, dessert, beverage",
-                tags: ["Soup included", "Dessert included", "Min. 50 pax"]
+                description: "Rice, chicken, pork, noodles/pasta, vegetable/salad, beverage",
+                tags: ["Min. 50 pax", "Buffet-ready"]
             },
             {
                 value: "PHP 600/head",
                 label: "PHP 600 / head",
                 meta: "Per-head",
+                badge: "50 pax minimum",
+                description: "Rice, chicken, pork, fish, vegetable/salad, beverage",
+                tags: ["Fish included", "Min. 50 pax"]
+            },
+            {
+                value: "PHP 700/head",
+                label: "PHP 700 / head",
+                meta: "Per-head",
+                badge: "50 pax minimum",
+                description: "Rice, soup, chicken, pork, fish, vegetable/salad, beverage, dessert",
+                tags: ["Soup included", "Dessert included", "Min. 50 pax"]
+            },
+            {
+                value: "PHP 1,000/head",
+                label: "PHP 1,000 / head",
+                meta: "Per-head",
                 badge: "Premium per-head",
-                description: "Rice, soup, chicken, pork, fish, pasta, vegetables, dessert, 2 kinds of beverage",
-                tags: ["Dessert included", "2 Beverages", "Premium per-head"]
+                description: "Rice, soup, chicken, pork, fish, beef, noodles/pasta, vegetable/salad, 2 kinds of beverage (unlimited), dessert",
+                tags: ["Beef included", "2 Beverages (Unlimited)", "Premium per-head"]
             }
         ],
         celebration: [

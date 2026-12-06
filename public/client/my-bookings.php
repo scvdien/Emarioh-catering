@@ -9,12 +9,68 @@ $bookings = emarioh_fetch_booking_requests($db, [
     'user_id' => (int) $currentUser['id'],
     'order_by' => 'submitted_desc',
 ]);
+$bookingAddonsMap = emarioh_fetch_booking_addons_map($db, array_column($bookings, 'id'));
+$publicSiteSettings = emarioh_fetch_public_site_settings($db);
+$officeArea = trim((string) ($publicSiteSettings['service_area'] ?? '')) ?: 'Emarioh Catering Services Office';
+$officeHours = trim((string) ($publicSiteSettings['business_hours'] ?? '')) ?: 'Monday–Saturday, 9:00 AM–6:00 PM';
+$officeMobile = trim((string) ($publicSiteSettings['primary_mobile'] ?? ''));
+$officeMobileHref = $officeMobile !== '' ? (preg_replace('/[^\d+]/', '', $officeMobile) ?: $officeMobile) : '';
 
 $pendingBookings = array_values(array_filter($bookings, static fn (array $booking): bool => (string) $booking['status'] === 'pending_review'));
 $approvedBookings = array_values(array_filter($bookings, static fn (array $booking): bool => (string) $booking['status'] === 'approved'));
 $completedBookings = array_values(array_filter($bookings, static fn (array $booking): bool => (string) $booking['status'] === 'completed'));
 $cancelledBookings = array_values(array_filter($bookings, static fn (array $booking): bool => (string) $booking['status'] === 'cancelled'));
 $rejectedBookings = array_values(array_filter($bookings, static fn (array $booking): bool => (string) $booking['status'] === 'rejected'));
+
+$statusTabs = [
+    'pending' => [
+        'tab_id' => 'booking-pending-tab',
+        'pane_id' => 'booking-pending-pane',
+        'label' => 'Pending',
+        'items' => $pendingBookings,
+    ],
+    'approved' => [
+        'tab_id' => 'booking-approved-tab',
+        'pane_id' => 'booking-approved-pane',
+        'label' => 'Approved',
+        'items' => $approvedBookings,
+    ],
+    'completed' => [
+        'tab_id' => 'booking-completed-tab',
+        'pane_id' => 'booking-completed-pane',
+        'label' => 'Completed',
+        'items' => $completedBookings,
+    ],
+    'cancelled' => [
+        'tab_id' => 'booking-cancelled-tab',
+        'pane_id' => 'booking-cancelled-pane',
+        'label' => 'Cancelled',
+        'items' => $cancelledBookings,
+    ],
+    'rejected' => [
+        'tab_id' => 'booking-rejected-tab',
+        'pane_id' => 'booking-rejected-pane',
+        'label' => 'Rejected',
+        'items' => $rejectedBookings,
+    ],
+];
+
+$requestedStatus = strtolower(trim((string) ($_GET['status'] ?? '')));
+if ($requestedStatus === 'pending_review') {
+    $requestedStatus = 'pending';
+}
+
+$defaultStatusKey = 'pending';
+if ($requestedStatus !== '' && isset($statusTabs[$requestedStatus])) {
+    $defaultStatusKey = $requestedStatus;
+} else {
+    foreach (['approved', 'pending', 'completed', 'cancelled', 'rejected'] as $priorityKey) {
+        if ($statusTabs[$priorityKey]['items'] !== []) {
+            $defaultStatusKey = $priorityKey;
+            break;
+        }
+    }
+}
 
 $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 
@@ -34,10 +90,46 @@ function emarioh_client_booking_datetime_label(array $booking): string
         return 'Schedule pending';
     }
 
-    return date('M j, Y', $eventDate) . ' - ' . date('g:i A', $eventTime);
+    return date('M j, Y', $eventDate) . ' · ' . date('g:i A', $eventTime);
 }
 
-function emarioh_render_client_booking_rows(array $bookings, string $emptyText, callable $escape): string
+function emarioh_client_compact_coord_label(string $coordDate, string $coordTime, string $fallbackLabel): string
+{
+    $dateTs = $coordDate !== '' ? strtotime($coordDate) : false;
+    $timeTs = $coordTime !== '' ? strtotime($coordTime) : false;
+
+    if ($dateTs !== false && $timeTs !== false) {
+        return date('M j, Y', $dateTs) . ' · ' . date('g:i A', $timeTs);
+    }
+
+    if ($dateTs !== false) {
+        return date('M j, Y', $dateTs);
+    }
+
+    return $fallbackLabel;
+}
+
+function emarioh_client_compact_package_label(string $label): string
+{
+    $trimmed = trim($label);
+    if ($trimmed === '') {
+        return 'Package to follow';
+    }
+
+    // Remove redundant " - PHP X/HEAD" suffix when the package title already states "X / Head"
+    if (preg_match('/^(.+?)\s*-\s*PHP\s*([\d,]+)\s*\/\s*HEAD$/i', $trimmed, $matches)) {
+        $baseTitle = trim($matches[1]);
+        $priceDigits = str_replace(',', '', $matches[2]);
+        $baseDigits = str_replace(',', '', $baseTitle);
+        if (str_contains($baseDigits, $priceDigits)) {
+            return $baseTitle;
+        }
+    }
+
+    return $trimmed;
+}
+
+function emarioh_render_client_booking_rows(array $bookings, string $emptyText, callable $escape, array $bookingAddonsMap = []): string
 {
     if ($bookings === []) {
         return '<tr><td colspan="6">' . $escape($emptyText) . '</td></tr>';
@@ -61,14 +153,30 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
         // A client can only cancel if still pending review, or if approved but NO payment has been made yet.
         $canCancel = ($status === 'pending_review') || ($status === 'approved' && !$isPaid);
 
+        $eventDateRaw = trim((string) ($booking['event_date'] ?? ''));
+        $coordDateRaw = trim((string) ($booking['coordination_date'] ?? ''));
+        $coordTimeRaw = trim((string) ($booking['coordination_time'] ?? ''));
+        $coordTimeShort = $coordTimeRaw !== '' ? substr($coordTimeRaw, 0, 5) : '';
+        $coordLabel = emarioh_format_coordination_label($coordDateRaw, $coordTimeRaw);
+        $eventNotes = trim((string) ($booking['event_notes'] ?? ''));
+
+        $bookingIdInt = (int) ($booking['id'] ?? 0);
+        $bookingAddons = $bookingAddonsMap[$bookingIdInt] ?? [];
+        $addonsTotal = emarioh_calculate_booking_addons_total($bookingAddons);
+        $addonsJson = json_encode($bookingAddons, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]';
+
         $viewButtonMarkup = sprintf(
             '<button class="booking-request-action booking-request-action--view" type="button" data-booking-view ' .
-            'data-reference="%s" data-event-type="%s" data-event-date="%s" data-guests="%s" data-venue="%s" data-package="%s" ' .
-            'data-tier-price="%s" data-amount-paid="%s" data-balance-due="%s" data-invoice-number="%s" data-status-label="%s">' .
+            'data-booking-id="%d" data-booking-status="%s" data-reference="%s" data-event-type="%s" data-event-date="%s" data-event-date-iso="%s" ' .
+            'data-guests="%s" data-venue="%s" data-package="%s" data-tier-price="%s" data-amount-paid="%s" data-balance-due="%s" ' .
+            'data-invoice-number="%s" data-status-label="%s" data-status-class="%s" data-notes="%s" data-coordination-date="%s" data-coordination-time="%s" data-coordination-label="%s" data-addons="%s" data-addons-total="%s">' .
             '<i class="bi bi-eye"></i> View Details</button>',
+            $bookingIdInt,
+            $escape($status),
             $escape($reference),
             $escape($eventType),
             $escape($eventDateTime),
+            $escape($eventDateRaw),
             $escape($guestCount > 0 ? $guestCount . ' pax' : 'TBA'),
             $escape($venueName),
             $escape((string) ($booking['package_label'] ?? 'Package to follow')),
@@ -76,15 +184,32 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
             number_format((float) ($booking['invoice_amount_paid'] ?? 0), 2),
             number_format((float) ($booking['invoice_balance_due'] ?? 0), 2),
             $escape((string) ($booking['invoice_number'] ?? '')),
-            $escape($statusLabel)
+            $escape($statusLabel),
+            $escape($statusClass),
+            $escape($eventNotes),
+            $escape($coordDateRaw),
+            $escape($coordTimeShort),
+            $escape($coordLabel),
+            $escape($addonsJson),
+            $escape(number_format($addonsTotal, 2, '.', ''))
         );
+
+        $coordRowBadge = '';
+        if ($status === 'approved') {
+            if ($coordLabel !== '') {
+                $compactCoordLabel = emarioh_client_compact_coord_label($coordDateRaw, $coordTimeRaw, $coordLabel);
+                $coordRowBadge = '<span class="coord-row-pill coord-row-pill--set"><i class="bi bi-building-check" aria-hidden="true"></i><span>Visit: ' . $escape($compactCoordLabel) . '</span></span>';
+            } else {
+                $coordRowBadge = '<span class="coord-row-pill coord-row-pill--pending"><i class="bi bi-calendar-plus" aria-hidden="true"></i><span>Schedule Office Visit</span></span>';
+            }
+        }
 
         $actions = [$viewButtonMarkup];
 
         if ($canCancel) {
             $cancelLabel = $status === 'approved' ? 'Cancel Booking' : 'Cancel Request';
             $actions[] = sprintf(
-                '<button class="booking-request-action text-danger" type="button" data-booking-cancel data-booking-id="%d" data-booking-reference="%s">%s</button>',
+                '<button class="booking-request-action booking-request-action--cancel" type="button" data-booking-cancel data-booking-id="%d" data-booking-reference="%s">%s</button>',
                 (int) $booking['id'],
                 $escape($reference),
                 $escape($cancelLabel)
@@ -93,20 +218,26 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
             $actions[] = '<span class="booking-request-action booking-request-action--confirmed text-success fw-semibold" title="Confirmed and paid. Contact admin for cancellation or date changes."><i class="bi bi-shield-check"></i> Confirmed</span>';
         }
 
-        $actionMarkup = '<div class="d-flex align-items-center gap-1 flex-wrap">' . implode('', $actions) . '</div>';
+        $actionMarkup = '<div class="booking-row-actions">' . implode('', $actions) . '</div>';
+        $compactPackageLabel = emarioh_client_compact_package_label((string) ($booking['package_label'] ?? ''));
 
         $rows[] = '
             <tr>
                 <td data-label="Event Date">
-                    <span class="d-block fw-semibold">' . $escape($eventDateTime) . '</span>
-                    <span class="d-block text-secondary small fw-normal">' . $escape($reference) . '</span>
+                    <div class="booking-cell-stack">
+                        <span class="booking-cell-primary booking-cell-primary--nowrap">' . $escape($eventDateTime) . '</span>
+                        <span class="booking-cell-meta">' . $escape($reference) . '</span>
+                        ' . $coordRowBadge . '
+                    </div>
                 </td>
                 <td data-label="Event Type">
-                    <span class="d-block fw-semibold">' . $escape($eventType) . '</span>
-                    <span class="d-block text-secondary small fw-normal">' . $escape((string) ($booking['package_label'] ?? 'Package to follow')) . '</span>
+                    <div class="booking-cell-stack">
+                        <span class="booking-cell-primary">' . $escape($eventType) . '</span>
+                        <span class="booking-cell-sub">' . $escape($compactPackageLabel) . '</span>
+                    </div>
                 </td>
-                <td data-label="Guests">' . $escape($guestCount > 0 ? $guestCount . ' pax' : 'TBA') . '</td>
-                <td data-label="Venue">' . $escape($venueName) . '</td>
+                <td data-label="Guests"><span class="booking-cell-guests">' . $escape($guestCount > 0 ? $guestCount . ' pax' : 'TBA') . '</span></td>
+                <td data-label="Venue"><span class="booking-cell-venue">' . $escape($venueName) . '</span></td>
                 <td data-label="Status"><span class="status-pill status-pill--' . $escape($statusClass) . '">' . $escape($statusLabel) . '</span></td>
                 <td data-label="Action">' . $actionMarkup . '</td>
             </tr>
@@ -123,7 +254,8 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Emarioh Catering Services Client My Bookings</title>
     <?= emarioh_render_vendor_head_assets(); ?>
-    <link rel="stylesheet" href="assets/css/pages/client-bookings.css?v=20260903a">
+    <link rel="stylesheet" href="assets/css/pages/client-bookings.css?v=20261205a">
+    <link rel="stylesheet" href="assets/css/pages/client-coordination.css?v=20261206a">
     <link rel="stylesheet" href="assets/css/client-sidebar-parity.css?v=20261119a">
 </head>
 <body class="dashboard-page client-dashboard-page client-my-bookings-page client-page--sticky-topbar" data-auth-guard="client">
@@ -175,11 +307,9 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
                     <div class="booking-topbar-controls">
                         <label class="booking-status-select-wrap booking-status-select-wrap--topbar" for="bookingStatusSelect">
                             <select class="booking-status-select" id="bookingStatusSelect" aria-label="Filter bookings by status">
-                                <option value="booking-pending-tab" selected>Pending</option>
-                                <option value="booking-approved-tab">Approved</option>
-                                <option value="booking-completed-tab">Completed</option>
-                                <option value="booking-cancelled-tab">Cancelled</option>
-                                <option value="booking-rejected-tab">Rejected</option>
+                                <?php foreach ($statusTabs as $statusKey => $tabMeta): ?>
+                                    <option value="<?= $escape($tabMeta['tab_id']) ?>"<?= $statusKey === $defaultStatusKey ? ' selected' : '' ?>><?= $escape($tabMeta['label']) ?> (<?= count($tabMeta['items']) ?>)</option>
+                                <?php endforeach; ?>
                             </select>
                         </label>
                         <?= emarioh_render_client_mobile_notification_button($db, (int) $currentUser['id']) ?>
@@ -195,25 +325,16 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
                         <?php endif; ?>
 
                         <ul class="nav nav-pills booking-requests-tabs booking-requests-tabs--hidden" id="bookingStatusTabs" role="tablist" aria-hidden="true">
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link active" id="booking-pending-tab" data-bs-toggle="pill" data-bs-target="#booking-pending-pane" type="button" role="tab" aria-controls="booking-pending-pane" aria-selected="true">Pending</button>
-                            </li>
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link" id="booking-approved-tab" data-bs-toggle="pill" data-bs-target="#booking-approved-pane" type="button" role="tab" aria-controls="booking-approved-pane" aria-selected="false">Approved</button>
-                            </li>
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link" id="booking-completed-tab" data-bs-toggle="pill" data-bs-target="#booking-completed-pane" type="button" role="tab" aria-controls="booking-completed-pane" aria-selected="false">Completed</button>
-                            </li>
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link" id="booking-cancelled-tab" data-bs-toggle="pill" data-bs-target="#booking-cancelled-pane" type="button" role="tab" aria-controls="booking-cancelled-pane" aria-selected="false">Cancelled</button>
-                            </li>
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link" id="booking-rejected-tab" data-bs-toggle="pill" data-bs-target="#booking-rejected-pane" type="button" role="tab" aria-controls="booking-rejected-pane" aria-selected="false">Rejected</button>
-                            </li>
+                            <?php foreach ($statusTabs as $statusKey => $tabMeta): ?>
+                                <?php $isActiveTab = $statusKey === $defaultStatusKey; ?>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link<?= $isActiveTab ? ' active' : '' ?>" id="<?= $escape($tabMeta['tab_id']) ?>" data-bs-toggle="pill" data-bs-target="#<?= $escape($tabMeta['pane_id']) ?>" type="button" role="tab" aria-controls="<?= $escape($tabMeta['pane_id']) ?>" aria-selected="<?= $isActiveTab ? 'true' : 'false' ?>"><?= $escape($tabMeta['label']) ?></button>
+                                </li>
+                            <?php endforeach; ?>
                         </ul>
 
                         <div class="tab-content">
-                            <div class="tab-pane fade show active" id="booking-pending-pane" role="tabpanel" aria-labelledby="booking-pending-tab" tabindex="0">
+                            <div class="tab-pane fade<?= $defaultStatusKey === 'pending' ? ' show active' : '' ?>" id="booking-pending-pane" role="tabpanel" aria-labelledby="booking-pending-tab" tabindex="0">
                                 <div class="table-responsive dashboard-table-wrap booking-requests-table">
                                     <table class="admin-table admin-table--client-bookings">
                                         <thead>
@@ -227,13 +348,13 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
                                             </tr>
                                         </thead>
                                         <tbody id="bookingPendingTableBody">
-                                            <?= emarioh_render_client_booking_rows($pendingBookings, 'No pending booking request.', $escape) ?>
+                                            <?= emarioh_render_client_booking_rows($pendingBookings, 'No pending booking request.', $escape, $bookingAddonsMap) ?>
                                         </tbody>
                                     </table>
                                 </div>
                             </div>
 
-                            <div class="tab-pane fade" id="booking-approved-pane" role="tabpanel" aria-labelledby="booking-approved-tab" tabindex="0">
+                            <div class="tab-pane fade<?= $defaultStatusKey === 'approved' ? ' show active' : '' ?>" id="booking-approved-pane" role="tabpanel" aria-labelledby="booking-approved-tab" tabindex="0">
                                 <div class="table-responsive dashboard-table-wrap booking-requests-table">
                                     <table class="admin-table admin-table--client-bookings">
                                         <thead>
@@ -247,13 +368,13 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
                                             </tr>
                                         </thead>
                                         <tbody id="bookingApprovedTableBody">
-                                            <?= emarioh_render_client_booking_rows($approvedBookings, 'No approved booking yet.', $escape) ?>
+                                            <?= emarioh_render_client_booking_rows($approvedBookings, 'No approved booking yet.', $escape, $bookingAddonsMap) ?>
                                         </tbody>
                                     </table>
                                 </div>
                             </div>
 
-                            <div class="tab-pane fade" id="booking-completed-pane" role="tabpanel" aria-labelledby="booking-completed-tab" tabindex="0">
+                            <div class="tab-pane fade<?= $defaultStatusKey === 'completed' ? ' show active' : '' ?>" id="booking-completed-pane" role="tabpanel" aria-labelledby="booking-completed-tab" tabindex="0">
                                 <div class="table-responsive dashboard-table-wrap booking-requests-table">
                                     <table class="admin-table admin-table--client-bookings">
                                         <thead>
@@ -267,13 +388,13 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
                                             </tr>
                                         </thead>
                                         <tbody id="bookingCompletedTableBody">
-                                            <?= emarioh_render_client_booking_rows($completedBookings, 'No completed booking yet.', $escape) ?>
+                                            <?= emarioh_render_client_booking_rows($completedBookings, 'No completed booking yet.', $escape, $bookingAddonsMap) ?>
                                         </tbody>
                                     </table>
                                 </div>
                             </div>
 
-                            <div class="tab-pane fade" id="booking-cancelled-pane" role="tabpanel" aria-labelledby="booking-cancelled-tab" tabindex="0">
+                            <div class="tab-pane fade<?= $defaultStatusKey === 'cancelled' ? ' show active' : '' ?>" id="booking-cancelled-pane" role="tabpanel" aria-labelledby="booking-cancelled-tab" tabindex="0">
                                 <div class="table-responsive dashboard-table-wrap booking-requests-table">
                                     <table class="admin-table admin-table--client-bookings">
                                         <thead>
@@ -287,13 +408,13 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
                                             </tr>
                                         </thead>
                                         <tbody id="bookingCancelledTableBody">
-                                            <?= emarioh_render_client_booking_rows($cancelledBookings, 'No cancelled booking yet.', $escape) ?>
+                                            <?= emarioh_render_client_booking_rows($cancelledBookings, 'No cancelled booking yet.', $escape, $bookingAddonsMap) ?>
                                         </tbody>
                                     </table>
                                 </div>
                             </div>
 
-                            <div class="tab-pane fade" id="booking-rejected-pane" role="tabpanel" aria-labelledby="booking-rejected-tab" tabindex="0">
+                            <div class="tab-pane fade<?= $defaultStatusKey === 'rejected' ? ' show active' : '' ?>" id="booking-rejected-pane" role="tabpanel" aria-labelledby="booking-rejected-tab" tabindex="0">
                                 <div class="table-responsive dashboard-table-wrap booking-requests-table">
                                     <table class="admin-table admin-table--client-bookings">
                                         <thead>
@@ -307,7 +428,7 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
                                             </tr>
                                         </thead>
                                         <tbody id="bookingRejectedTableBody">
-                                            <?= emarioh_render_client_booking_rows($rejectedBookings, 'No rejected booking yet.', $escape) ?>
+                                            <?= emarioh_render_client_booking_rows($rejectedBookings, 'No rejected booking yet.', $escape, $bookingAddonsMap) ?>
                                         </tbody>
                                     </table>
                                 </div>
@@ -342,75 +463,175 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
         </div>
     </div>
 
-    <div class="modal fade booking-modal" id="bookingSummaryModal" tabindex="-1" aria-labelledby="bookingSummaryModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
-            <div class="modal-content booking-modal__content">
-                <div class="modal-header booking-modal__header">
-                    <div>
-                        <p class="panel-heading__eyebrow">Event Summary</p>
-                        <h2 class="booking-modal__title" id="summaryModalLabel">Event Details</h2>
+    <div class="modal fade booking-modal cbs-modal" id="bookingSummaryModal" tabindex="-1" aria-labelledby="summaryModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable cbs-dialog">
+            <div class="modal-content booking-modal__content cbs-content">
+                <div class="modal-header booking-modal__header cbs-header">
+                    <div class="cbs-header__info">
+                        <div class="cbs-header__kicker-row">
+                            <span class="panel-heading__eyebrow">Event Summary</span>
+                            <span class="cbs-ref-badge" id="summaryModalRef">-</span>
+                        </div>
+                        <h2 class="booking-modal__title cbs-header__title" id="summaryModalLabel">Event Details</h2>
                     </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <div class="cbs-header__actions">
+                        <span class="status-pill status-pill--pending" id="summaryModalStatus">Pending</span>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
                 </div>
-                <div class="modal-body booking-modal__body">
-                    <div class="row g-3">
-                        <div class="col-sm-6">
-                            <div class="p-3 rounded-3 bg-light border">
-                                <span class="text-secondary small d-block mb-1"><i class="bi bi-hash"></i> Booking Reference</span>
-                                <strong id="summaryModalRef" class="fs-6 text-dark">-</strong>
+                <div class="modal-body booking-modal__body cbs-body">
+                    <div class="cbs-highlights" aria-label="Booking highlights">
+                        <div class="cbs-tile">
+                            <span class="cbs-tile__icon" aria-hidden="true"><i class="bi bi-calendar-event"></i></span>
+                            <div class="cbs-tile__copy">
+                                <span class="cbs-tile__label">Schedule</span>
+                                <strong class="cbs-tile__value" id="summaryModalSchedule">-</strong>
                             </div>
                         </div>
-                        <div class="col-sm-6">
-                            <div class="p-3 rounded-3 bg-light border">
-                                <span class="text-secondary small d-block mb-1"><i class="bi bi-calendar-event"></i> Event Schedule</span>
-                                <strong id="summaryModalSchedule" class="fs-6 text-dark">-</strong>
+                        <div class="cbs-tile">
+                            <span class="cbs-tile__icon" aria-hidden="true"><i class="bi bi-geo-alt"></i></span>
+                            <div class="cbs-tile__copy">
+                                <span class="cbs-tile__label">Venue</span>
+                                <strong class="cbs-tile__value" id="summaryModalVenue">-</strong>
                             </div>
                         </div>
-                        <div class="col-sm-6">
-                            <div class="p-3 rounded-3 bg-light border">
-                                <span class="text-secondary small d-block mb-1"><i class="bi bi-geo-alt"></i> Venue</span>
-                                <strong id="summaryModalVenue" class="fs-6 text-dark">-</strong>
+                        <div class="cbs-tile">
+                            <span class="cbs-tile__icon" aria-hidden="true"><i class="bi bi-people"></i></span>
+                            <div class="cbs-tile__copy">
+                                <span class="cbs-tile__label">Guests</span>
+                                <strong class="cbs-tile__value" id="summaryModalGuests">-</strong>
                             </div>
                         </div>
-                        <div class="col-sm-6">
-                            <div class="p-3 rounded-3 bg-light border">
-                                <span class="text-secondary small d-block mb-1"><i class="bi bi-people"></i> Guests (Pax)</span>
-                                <strong id="summaryModalGuests" class="fs-6 text-dark">-</strong>
-                            </div>
-                        </div>
-                        <div class="col-12">
-                            <div class="p-3 rounded-3 bg-light border">
-                                <span class="text-secondary small d-block mb-1"><i class="bi bi-box-seam"></i> Package Selected</span>
-                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                    <strong id="summaryModalPackage" class="fs-6 text-dark">-</strong>
-                                    <span id="summaryModalTierPrice" class="badge bg-secondary-subtle text-secondary small">-</span>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-12">
-                            <div class="p-3 rounded-3 bg-success-subtle border border-success-subtle">
-                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                    <div>
-                                        <span class="text-success-emphasis small d-block fw-semibold"><i class="bi bi-check-circle-fill"></i> Payment Record</span>
-                                        <span id="summaryModalInvoice" class="small text-secondary">Invoice: -</span>
-                                    </div>
-                                    <div class="text-end">
-                                        <span class="small text-secondary d-block">Amount Settled</span>
-                                        <strong id="summaryModalPaid" class="fs-5 text-success">PHP 0.00</strong>
-                                    </div>
-                                </div>
+                        <div class="cbs-tile">
+                            <span class="cbs-tile__icon" aria-hidden="true"><i class="bi bi-journal-richtext"></i></span>
+                            <div class="cbs-tile__copy">
+                                <span class="cbs-tile__label">Package</span>
+                                <strong class="cbs-tile__value" id="summaryModalPackage">-</strong>
+                                <span class="cbs-tile__sub" id="summaryModalTierPrice" hidden></span>
                             </div>
                         </div>
                     </div>
+
+                    <section class="coord-card" id="summaryModalCoordinationCard" hidden>
+                        <div class="coord-card__head">
+                            <h3 class="coord-card__title"><i class="bi bi-building-check" aria-hidden="true"></i>Final Coordination (Office Visit)</h3>
+                            <span class="coord-status-badge coord-status-badge--pending" id="coordinationStatusBadge">Not Scheduled Yet</span>
+                        </div>
+
+                        <div class="coord-scheduled-box" id="coordinationScheduledView" hidden>
+                            <div class="coord-scheduled-banner">
+                                <div class="coord-scheduled-banner__copy">
+                                    <span>Scheduled Office Visit</span>
+                                    <strong id="coordinationScheduledLabel">-</strong>
+                                </div>
+                                <div class="coord-scheduled-banner__actions">
+                                    <a href="#" class="client-action-button client-action-button--primary coord-download-slip-btn" id="coordinationDownloadSlipBtn">
+                                        <i class="bi bi-file-earmark-arrow-down me-1"></i>Download Slip
+                                    </a>
+                                    <button type="button" class="client-action-button coord-resched-btn" id="coordinationEditBtn">
+                                        <i class="bi bi-pencil me-1"></i>Reschedule
+                                    </button>
+                                </div>
+                            </div>
+                            <p class="coord-instruction">
+                                Please visit the <strong>Emarioh Catering Services</strong> office on your scheduled date and present your Booking Reference (<strong id="coordinationPassRef">-</strong>) for menu tasting, motif/styling, and final event coordination.
+                            </p>
+                        </div>
+
+                        <form class="coord-form" id="coordinationScheduleForm" novalidate hidden>
+                            <input type="hidden" id="coordinationBookingId">
+                            <p class="coord-instruction" id="coordinationFormPrompt">
+                                Choose your preferred date and time to visit the Emarioh office for final event coordination (menu tasting, motif, and setup).
+                            </p>
+                            <div class="coord-form__grid">
+                                <label class="coord-form__field" for="coordinationDateInput">
+                                    <span>Preferred Visit Date</span>
+                                    <input type="date" id="coordinationDateInput" required>
+                                </label>
+                                <label class="coord-form__field" for="coordinationTimeInput">
+                                    <span>Preferred Visit Time</span>
+                                    <select id="coordinationTimeInput" required>
+                                        <option value="09:00">9:00 AM</option>
+                                        <option value="10:00" selected>10:00 AM</option>
+                                        <option value="11:00">11:00 AM</option>
+                                        <option value="13:00">1:00 PM</option>
+                                        <option value="14:00">2:00 PM</option>
+                                        <option value="15:00">3:00 PM</option>
+                                        <option value="16:00">4:00 PM</option>
+                                        <option value="17:00">5:00 PM</option>
+                                    </select>
+                                </label>
+                            </div>
+                            <p class="coord-form__hint" id="coordinationDateHint">Must be before your scheduled event date.</p>
+                            <div class="coord-form__actions">
+                                <button type="submit" class="client-action-button client-action-button--primary" id="coordinationSaveBtn">
+                                    <i class="bi bi-check2-circle me-1"></i>Save Office Visit
+                                </button>
+                                <button type="button" class="client-action-button" id="coordinationCancelBtn" hidden>Cancel</button>
+                            </div>
+                        </form>
+
+                        <p class="coord-form__feedback" id="coordinationFeedback" aria-live="polite" hidden></p>
+
+                        <div class="coord-office-info">
+                            <div class="coord-office-tile">
+                                <span><i class="bi bi-geo-alt"></i> Office</span>
+                                <strong><?= $escape($officeArea) ?></strong>
+                            </div>
+                            <div class="coord-office-tile">
+                                <span><i class="bi bi-clock"></i> Hours</span>
+                                <strong><?= $escape($officeHours) ?></strong>
+                            </div>
+                            <div class="coord-office-tile">
+                                <span><i class="bi bi-telephone"></i> Contact</span>
+                                <?php if ($officeMobile !== ''): ?>
+                                    <a href="tel:<?= $escape($officeMobileHref) ?>"><?= $escape($officeMobile) ?></a>
+                                <?php else: ?>
+                                    <strong>Emarioh Desk</strong>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </section>
+
+                    <div class="cbs-payment-bar">
+                        <div class="cbs-payment-bar__left">
+                            <span class="cbs-payment-bar__icon" aria-hidden="true"><i class="bi bi-receipt"></i></span>
+                            <div>
+                                <span class="cbs-payment-bar__label">Payment Record</span>
+                                <span id="summaryModalInvoice" class="cbs-payment-bar__invoice">Invoice on file</span>
+                            </div>
+                        </div>
+                        <div class="cbs-payment-bar__right">
+                            <span class="cbs-payment-bar__settled-label">Amount Settled</span>
+                            <strong id="summaryModalPaid" class="cbs-payment-bar__amount">PHP 0.00</strong>
+                            <span id="summaryModalBalance" class="cbs-payment-bar__balance" hidden></span>
+                        </div>
+                    </div>
+
+                    <section class="cbs-addons-card" id="summaryModalAddonsWrap" hidden>
+                        <div class="cbs-addons-card__head">
+                            <span class="cbs-addons-card__title"><i class="bi bi-stars" aria-hidden="true"></i>Event Add-ons</span>
+                            <span class="cbs-addons-card__total" id="summaryModalAddonsTotal" hidden>PHP 0.00</span>
+                        </div>
+                        <div class="cbs-addons-list" id="summaryModalAddonsList"></div>
+                    </section>
+
+                    <section class="cbs-menu-card" id="summaryModalNotesWrap" hidden>
+                        <div class="cbs-menu-card__head">
+                            <span class="cbs-menu-card__title"><i class="bi bi-card-text" aria-hidden="true"></i>Selected Menu &amp; Notes</span>
+                        </div>
+                        <div class="cbs-menu-grid" id="summaryModalMenuGrid" hidden></div>
+                        <p id="summaryModalNotes" class="client-summary-notes cbs-extra-notes" hidden></p>
+                    </section>
                 </div>
-                <div class="modal-footer booking-modal__footer d-flex justify-content-between flex-wrap gap-2">
-                    <a href="client-billing.php" class="client-action-button" id="summaryModalReceiptBtn">
-                        <i class="bi bi-receipt-cutoff me-1"></i> View Official Receipt
-                    </a>
-                    <div class="d-flex gap-2">
-                        <button type="button" class="client-action-button" data-bs-dismiss="modal">Close</button>
-                        <a href="client-bookings.php" class="client-action-button client-action-button--primary" id="summaryModalRebookBtn">
-                            <i class="bi bi-calendar2-plus me-1"></i> Book Another Event
+                <div class="modal-footer booking-modal__footer cbs-footer">
+                    <button type="button" class="client-action-button cbs-footer__close" data-bs-dismiss="modal">Close</button>
+                    <div class="cbs-footer__actions">
+                        <a href="client-billing.php" class="client-action-button" id="summaryModalReceiptBtn">
+                            <i class="bi bi-receipt-cutoff me-1"></i>Official Receipt
+                        </a>
+                        <a href="#" class="client-action-button client-action-button--primary" id="summaryModalDownloadPdfBtn">
+                            <i class="bi bi-file-earmark-arrow-down me-1"></i>Download PDF Pass
                         </a>
                     </div>
                 </div>
@@ -422,6 +643,6 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
     <script src="assets/js/auth-api.js"></script>
     <script src="assets/js/logout-confirmation.js?v=20260706c"></script>
     <script src="assets/js/pages/client-dashboard.js"></script>
-    <script src="assets/js/pages/client-my-bookings-page.js?v=20260903d"></script>
+    <script src="assets/js/pages/client-my-bookings-page.js?v=20261206a"></script>
 </body>
 </html>

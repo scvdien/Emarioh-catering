@@ -9,11 +9,328 @@ document.addEventListener("DOMContentLoaded", () => {
     const cancelModal = modalElement && window.bootstrap?.Modal
         ? window.bootstrap.Modal.getOrCreateInstance(modalElement)
         : null;
+    const summaryModalElement = document.getElementById("bookingSummaryModal");
+    const summaryModalStatus = document.getElementById("summaryModalStatus");
+    const summaryModalTierPrice = document.getElementById("summaryModalTierPrice");
+    const summaryModalBalance = document.getElementById("summaryModalBalance");
+    const summaryModalNotesWrap = document.getElementById("summaryModalNotesWrap");
+    const summaryModalMenuGrid = document.getElementById("summaryModalMenuGrid");
+    const summaryModalNotes = document.getElementById("summaryModalNotes");
+    const summaryModalAddonsWrap = document.getElementById("summaryModalAddonsWrap");
+    const summaryModalAddonsList = document.getElementById("summaryModalAddonsList");
+    const summaryModalAddonsTotal = document.getElementById("summaryModalAddonsTotal");
+    const coordCard = document.getElementById("summaryModalCoordinationCard");
+    const coordStatusBadge = document.getElementById("coordinationStatusBadge");
+    const coordScheduledView = document.getElementById("coordinationScheduledView");
+    const coordScheduledLabel = document.getElementById("coordinationScheduledLabel");
+    const coordPassRef = document.getElementById("coordinationPassRef");
+    const coordEditBtn = document.getElementById("coordinationEditBtn");
+    const coordDownloadSlipBtn = document.getElementById("coordinationDownloadSlipBtn");
+    const coordForm = document.getElementById("coordinationScheduleForm");
+    const coordBookingIdInput = document.getElementById("coordinationBookingId");
+    const coordDateInput = document.getElementById("coordinationDateInput");
+    const coordTimeInput = document.getElementById("coordinationTimeInput");
+    const coordDateHint = document.getElementById("coordinationDateHint");
+    const coordSaveBtn = document.getElementById("coordinationSaveBtn");
+    const coordCancelBtn = document.getElementById("coordinationCancelBtn");
+    const coordFeedback = document.getElementById("coordinationFeedback");
+    const summaryDownloadPdfBtn = document.getElementById("summaryModalDownloadPdfBtn");
     let pendingCancellation = null;
+    let activeViewButton = null;
 
     if (!bookingSection || !confirmButton) {
         return;
     }
+
+    const toIsoDate = (dateObj) => {
+        const year = dateObj.getFullYear();
+        const month = String(dateObj.getMonth() + 1).padStart(2, "0");
+        const day = String(dateObj.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+    };
+
+    const formatReadableIsoDate = (isoString) => {
+        if (!isoString || !/^\d{4}-\d{2}-\d{2}$/.test(isoString)) {
+            return "";
+        }
+        const [y, m, d] = isoString.split("-").map(Number);
+        const dt = new Date(y, m - 1, d);
+        if (Number.isNaN(dt.getTime())) {
+            return isoString;
+        }
+        return dt.toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric"
+        });
+    };
+
+    const setCoordFeedback = (message = "", tone = "") => {
+        if (!coordFeedback) return;
+        coordFeedback.textContent = message;
+        coordFeedback.classList.remove("is-success", "is-error");
+        if (tone === "success") coordFeedback.classList.add("is-success");
+        if (tone === "error") coordFeedback.classList.add("is-error");
+        coordFeedback.hidden = !message;
+    };
+
+    const computeMaxCoordIso = (eventDateIso) => {
+        if (!eventDateIso || !/^\d{4}-\d{2}-\d{2}$/.test(eventDateIso)) {
+            return "";
+        }
+        const [y, m, d] = eventDateIso.split("-").map(Number);
+        const eventDt = new Date(y, m - 1, d);
+        if (Number.isNaN(eventDt.getTime())) {
+            return "";
+        }
+        eventDt.setDate(eventDt.getDate() - 1);
+        return toIsoDate(eventDt);
+    };
+
+    const syncCoordCardUI = (viewButton, forceEditForm = false) => {
+        if (!coordCard || !viewButton) return;
+        const data = viewButton.dataset;
+        const isApproved = String(data.bookingStatus || "").trim().toLowerCase() === "approved";
+
+        coordCard.hidden = !isApproved;
+        setCoordFeedback("");
+
+        if (!isApproved) {
+            return;
+        }
+
+        const coordDate = String(data.coordinationDate || "").trim();
+        const coordTime = String(data.coordinationTime || "").trim();
+        const coordLabel = String(data.coordinationLabel || "").trim();
+        const eventDateIso = String(data.eventDateIso || "").trim();
+        const hasSchedule = Boolean(coordDate && coordLabel);
+
+        if (coordPassRef) {
+            coordPassRef.textContent = data.reference || "-";
+        }
+        if (coordBookingIdInput) {
+            coordBookingIdInput.value = data.bookingId || "";
+        }
+
+        const todayIso = toIsoDate(new Date());
+        const maxIso = computeMaxCoordIso(eventDateIso);
+        const canStillSchedule = !maxIso || maxIso >= todayIso;
+
+        if (coordDateInput) {
+            coordDateInput.min = todayIso;
+            if (maxIso && maxIso >= todayIso) {
+                coordDateInput.max = maxIso;
+            } else {
+                coordDateInput.removeAttribute("max");
+            }
+            coordDateInput.value = coordDate || (canStillSchedule ? todayIso : "");
+            coordDateInput.disabled = !canStillSchedule;
+        }
+
+        if (coordTimeInput) {
+            const matchingOption = Array.from(coordTimeInput.options).some((opt) => opt.value === coordTime);
+            coordTimeInput.value = matchingOption ? coordTime : "10:00";
+            coordTimeInput.disabled = !canStillSchedule;
+        }
+
+        if (coordSaveBtn) {
+            coordSaveBtn.disabled = !canStillSchedule;
+        }
+
+        if (coordDateHint) {
+            if (!canStillSchedule) {
+                coordDateHint.textContent = "Your event is today or has already passed. Please contact our office directly for urgent coordination.";
+            } else if (maxIso) {
+                coordDateHint.textContent = `Available dates: up to ${formatReadableIsoDate(maxIso)} (before your event).`;
+            } else {
+                coordDateHint.textContent = "Must be before your scheduled event date.";
+            }
+        }
+
+        if (coordStatusBadge) {
+            coordStatusBadge.classList.toggle("coord-status-badge--set", hasSchedule);
+            coordStatusBadge.classList.toggle("coord-status-badge--pending", !hasSchedule);
+            coordStatusBadge.textContent = hasSchedule ? "Scheduled" : "Not Scheduled Yet";
+        }
+
+        const showForm = forceEditForm || !hasSchedule;
+
+        if (coordScheduledView) {
+            coordScheduledView.hidden = showForm || !hasSchedule;
+        }
+        if (coordScheduledLabel) {
+            coordScheduledLabel.textContent = hasSchedule ? coordLabel : "-";
+        }
+        if (coordDownloadSlipBtn) {
+            const canDownloadSlip = Boolean(data.bookingId) && hasSchedule;
+            coordDownloadSlipBtn.hidden = !canDownloadSlip;
+            if (canDownloadSlip) {
+                const slipPath = `api/bookings/download-pass.php?booking_id=${encodeURIComponent(data.bookingId)}`;
+                coordDownloadSlipBtn.href = window.EmariohRuntime?.resolveUrl
+                    ? window.EmariohRuntime.resolveUrl(slipPath)
+                    : slipPath;
+            } else {
+                coordDownloadSlipBtn.href = "#";
+            }
+        }
+        if (coordForm) {
+            coordForm.hidden = !showForm;
+        }
+        if (coordCancelBtn) {
+            coordCancelBtn.hidden = !hasSchedule;
+        }
+    };
+
+    const formatCompactCoordLabel = (coordDate, coordTime, fallbackLabel) => {
+        if (coordDate && /^\d{4}-\d{2}-\d{2}$/.test(coordDate)) {
+            const readableDate = formatReadableIsoDate(coordDate);
+            if (coordTime && /^\d{2}:\d{2}/.test(coordTime)) {
+                const [hStr, mStr] = coordTime.split(":");
+                const h = Number.parseInt(hStr, 10);
+                const ampm = h >= 12 ? "PM" : "AM";
+                const displayH = h % 12 || 12;
+                return `${readableDate} · ${displayH}:${mStr} ${ampm}`;
+            }
+            return readableDate;
+        }
+        return fallbackLabel;
+    };
+
+    const updateBookingRowCoordPill = (viewButton, coordLabel) => {
+        const row = viewButton?.closest("tr");
+        if (!row) return;
+        const pill = row.querySelector(".coord-row-pill");
+        if (!pill) return;
+
+        const compactLabel = formatCompactCoordLabel(
+            viewButton.dataset.coordinationDate || "",
+            viewButton.dataset.coordinationTime || "",
+            coordLabel
+        );
+        pill.classList.remove("coord-row-pill--pending", "coord-row-pill--set");
+        pill.classList.add("coord-row-pill--set");
+        pill.innerHTML = `<i class="bi bi-building-check" aria-hidden="true"></i><span>Visit: ${escapeHtmlText(compactLabel)}</span>`;
+    };
+
+    const escapeHtmlText = (value) => String(value || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    const renderSummaryAddons = (rawAddonsJson, rawAddonsTotal) => {
+        if (!summaryModalAddonsWrap || !summaryModalAddonsList) return;
+        let addons = [];
+        try {
+            const parsed = JSON.parse(rawAddonsJson || "[]");
+            addons = Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+            addons = [];
+        }
+
+        if (addons.length === 0) {
+            summaryModalAddonsWrap.hidden = true;
+            summaryModalAddonsList.innerHTML = "";
+            if (summaryModalAddonsTotal) {
+                summaryModalAddonsTotal.hidden = true;
+                summaryModalAddonsTotal.textContent = "";
+            }
+            return;
+        }
+
+        summaryModalAddonsWrap.hidden = false;
+        const totalNum = Number.parseFloat(String(rawAddonsTotal || "0")) || 0;
+        if (summaryModalAddonsTotal) {
+            if (totalNum > 0.009) {
+                summaryModalAddonsTotal.hidden = false;
+                summaryModalAddonsTotal.textContent = `Total: PHP ${totalNum.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            } else {
+                summaryModalAddonsTotal.hidden = false;
+                summaryModalAddonsTotal.textContent = "Price TBD at office visit";
+            }
+        }
+
+        summaryModalAddonsList.innerHTML = addons.map((item) => {
+            const isPriced = item.status === "priced";
+            const qty = Number(item.quantity || 1);
+            const qtyText = qty > 1 ? ` × ${qty}` : "";
+            const specsHtml = item.specs_note
+                ? `<span class="cbs-addon-row__specs">${escapeHtmlText(item.specs_note)}</span>`
+                : "";
+            const priceHtml = isPriced
+                ? `<strong class="cbs-addon-row__price">${escapeHtmlText(item.line_total_label || "")}</strong>`
+                : `<span class="cbs-addon-row__pending">Price TBD at office visit</span>`;
+
+            return `
+                <div class="cbs-addon-row">
+                    <div class="cbs-addon-row__info">
+                        <strong>${escapeHtmlText(item.item_name)}${qtyText}</strong>
+                        ${specsHtml}
+                    </div>
+                    ${priceHtml}
+                </div>
+            `;
+        }).join("");
+    };
+
+    const renderSummaryMenuAndNotes = (rawNotes) => {
+        if (!summaryModalNotesWrap) return;
+        const text = String(rawNotes || "").trim();
+        if (!text) {
+            summaryModalNotesWrap.hidden = true;
+            if (summaryModalMenuGrid) {
+                summaryModalMenuGrid.innerHTML = "";
+                summaryModalMenuGrid.hidden = true;
+            }
+            if (summaryModalNotes) {
+                summaryModalNotes.textContent = "";
+                summaryModalNotes.hidden = true;
+            }
+            return;
+        }
+
+        const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+        const menuItems = [];
+        const extraLines = [];
+
+        lines.forEach((line) => {
+            if (/selected menu choices\s*:?\s*$/i.test(line)) {
+                return;
+            }
+            const bulletMatch = line.match(/^(?:[•\-\*]\s*)([^:]{2,36}):\s*(.+)$/);
+            if (bulletMatch && (/^[•\-\*]/.test(line) || /dish|soup|salad|noodle|pasta|dessert|drink|beverage|rice|appetizer|main/i.test(bulletMatch[1]))) {
+                menuItems.push({
+                    category: bulletMatch[1].trim(),
+                    dish: bulletMatch[2].trim()
+                });
+            } else {
+                extraLines.push(line);
+            }
+        });
+
+        if (summaryModalMenuGrid) {
+            if (menuItems.length > 0) {
+                summaryModalMenuGrid.innerHTML = menuItems.map((item) => (
+                    `<div class="cbs-menu-item">` +
+                    `<span class="cbs-menu-item__cat">${escapeHtmlText(item.category)}</span>` +
+                    `<strong class="cbs-menu-item__val">${escapeHtmlText(item.dish)}</strong>` +
+                    `</div>`
+                )).join("");
+                summaryModalMenuGrid.hidden = false;
+            } else {
+                summaryModalMenuGrid.innerHTML = "";
+                summaryModalMenuGrid.hidden = true;
+            }
+        }
+
+        if (summaryModalNotes) {
+            const extraText = extraLines.join("\n").trim();
+            summaryModalNotes.textContent = extraText;
+            summaryModalNotes.hidden = !extraText;
+        }
+
+        summaryModalNotesWrap.hidden = menuItems.length === 0 && extraLines.length === 0;
+    };
 
     if (bookingStatusSelect && tabButtons.length) {
         bookingStatusSelect.addEventListener("change", () => {
@@ -56,8 +373,8 @@ document.addEventListener("DOMContentLoaded", () => {
     bookingSection.addEventListener("click", (event) => {
         const viewButton = event.target.closest("[data-booking-view]");
         if (viewButton) {
+            activeViewButton = viewButton;
             const data = viewButton.dataset;
-            const summaryModalElement = document.getElementById("bookingSummaryModal");
             const summaryModal = summaryModalElement && window.bootstrap?.Modal
                 ? window.bootstrap.Modal.getOrCreateInstance(summaryModalElement)
                 : null;
@@ -73,9 +390,54 @@ document.addEventListener("DOMContentLoaded", () => {
             setField("summaryModalVenue", data.venue);
             setField("summaryModalGuests", data.guests);
             setField("summaryModalPackage", data.package);
-            setField("summaryModalTierPrice", data.tierPrice ? `Tier: ${data.tierPrice}` : "Standard Tier");
+
+            if (summaryModalStatus) {
+                const sClass = String(data.statusClass || "pending").trim() || "pending";
+                summaryModalStatus.className = `status-pill status-pill--${sClass}`;
+                summaryModalStatus.textContent = data.statusLabel || "Pending";
+            }
+
+            if (summaryModalTierPrice) {
+                const pkgNorm = String(data.package || "").toLowerCase().replace(/\s+/g, "");
+                const tierRaw = String(data.tierPrice || "").trim();
+                const tierNorm = tierRaw.toLowerCase().replace(/\s+/g, "");
+                const isRedundant = !tierRaw || (tierNorm && pkgNorm.includes(tierNorm));
+                summaryModalTierPrice.textContent = isRedundant ? "" : `Tier: ${tierRaw}`;
+                summaryModalTierPrice.hidden = isRedundant;
+            }
+
             setField("summaryModalInvoice", data.invoiceNumber ? `Invoice: ${data.invoiceNumber}` : "Invoice on file");
             setField("summaryModalPaid", `PHP ${data.amountPaid || "0.00"}`);
+
+            if (summaryModalBalance) {
+                const numericBal = Number.parseFloat(String(data.balanceDue || "0").replace(/,/g, ""));
+                if (Number.isFinite(numericBal) && numericBal > 0.009) {
+                    summaryModalBalance.textContent = `Balance: PHP ${data.balanceDue}`;
+                    summaryModalBalance.hidden = false;
+                } else {
+                    summaryModalBalance.textContent = "";
+                    summaryModalBalance.hidden = true;
+                }
+            }
+
+            renderSummaryAddons(data.addons || "[]", data.addonsTotal || "0");
+            renderSummaryMenuAndNotes(data.notes || "");
+
+            const normalizedStatus = String(data.bookingStatus || "").trim().toLowerCase();
+            if (summaryDownloadPdfBtn) {
+                const canDownload = Boolean(data.bookingId) && (normalizedStatus === "approved" || normalizedStatus === "completed");
+                summaryDownloadPdfBtn.hidden = !canDownload;
+                if (canDownload) {
+                    const passPath = `api/bookings/download-pass.php?booking_id=${encodeURIComponent(data.bookingId)}`;
+                    summaryDownloadPdfBtn.href = window.EmariohRuntime?.resolveUrl
+                        ? window.EmariohRuntime.resolveUrl(passPath)
+                        : passPath;
+                } else {
+                    summaryDownloadPdfBtn.href = "#";
+                }
+            }
+
+            syncCoordCardUI(viewButton, false);
 
             if (summaryModal) {
                 summaryModal.show();
@@ -127,6 +489,72 @@ document.addEventListener("DOMContentLoaded", () => {
         await submitBookingCancellation(pendingCancellation, confirmButton);
     });
 
+    coordEditBtn?.addEventListener("click", () => {
+        if (!activeViewButton) return;
+        syncCoordCardUI(activeViewButton, true);
+        coordDateInput?.focus();
+    });
+
+    coordCancelBtn?.addEventListener("click", () => {
+        if (!activeViewButton) return;
+        syncCoordCardUI(activeViewButton, false);
+    });
+
+    coordForm?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!activeViewButton || !coordSaveBtn || coordSaveBtn.disabled) {
+            return;
+        }
+
+        const bookingId = Number.parseInt(coordBookingIdInput?.value || activeViewButton.dataset.bookingId || "0", 10);
+        const coordinationDate = String(coordDateInput?.value || "").trim();
+        const coordinationTime = String(coordTimeInput?.value || "").trim();
+
+        if (!bookingId) {
+            setCoordFeedback("Invalid booking reference.", "error");
+            return;
+        }
+        if (!coordinationDate) {
+            setCoordFeedback("Please choose your preferred office visit date.", "error");
+            coordDateInput?.focus();
+            return;
+        }
+        if (!coordinationTime) {
+            setCoordFeedback("Please choose your preferred office visit time.", "error");
+            coordTimeInput?.focus();
+            return;
+        }
+
+        const originalHtml = coordSaveBtn.innerHTML;
+        coordSaveBtn.disabled = true;
+        coordSaveBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Saving...`;
+        setCoordFeedback("");
+
+        try {
+            const payload = await postBookingAction("api/bookings/save-coordination.php", {
+                booking_id: bookingId,
+                coordination_date: coordinationDate,
+                coordination_time: coordinationTime
+            });
+
+            activeViewButton.dataset.coordinationDate = payload.coordination_date || coordinationDate;
+            activeViewButton.dataset.coordinationTime = payload.coordination_time || coordinationTime;
+            activeViewButton.dataset.coordinationLabel = payload.coordination_label || `${coordinationDate} | ${coordinationTime}`;
+
+            updateBookingRowCoordPill(activeViewButton, activeViewButton.dataset.coordinationLabel);
+            syncCoordCardUI(activeViewButton, false);
+            setCoordFeedback(payload.message || "Office visit schedule saved.", "success");
+        } catch (error) {
+            setCoordFeedback(
+                error?.message || "Could not save your office visit schedule. Please try again.",
+                "error"
+            );
+        } finally {
+            coordSaveBtn.disabled = false;
+            coordSaveBtn.innerHTML = originalHtml;
+        }
+    });
+
     modalElement?.addEventListener("hidden.bs.modal", () => {
         pendingCancellation = null;
         confirmButton.disabled = false;
@@ -150,7 +578,7 @@ async function submitBookingCancellation(cancellation, confirmButton) {
         });
 
         syncCancelledPortalBooking(cancellation.bookingReference);
-        window.location.assign("client-my-bookings.php");
+        window.location.assign("client-my-bookings.php?status=cancelled");
     } catch (error) {
         confirmButton.disabled = false;
         confirmButton.textContent = "Try Again";

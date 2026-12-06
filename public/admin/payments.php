@@ -403,7 +403,8 @@ function emarioh_render_admin_payment_rows(PDO $db, array $bookings, callable $e
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Emarioh Catering Services Payments</title>
     <?= emarioh_render_vendor_head_assets(); ?>
-    <link rel="stylesheet" href="assets/css/index.css?v=20260903b">
+    <link rel="stylesheet" href="assets/css/index.css?v=20261204a">
+    <link rel="stylesheet" href="assets/css/pages/admin-payments.css?v=20261204a">
     <link rel="stylesheet" href="assets/css/admin-mobile-notification.css?v=20260710d">
 </head>
 <body class="admin-dashboard-page admin-payments-page" data-auth-guard="admin" data-payment-source="db-only">
@@ -417,7 +418,7 @@ function emarioh_render_admin_payment_rows(PDO $db, array $bookings, callable $e
                         </span>
                         <div class="sidebar-brand__copy">
                             <span class="sidebar-brand__name">Emarioh</span>
-                            <span class="sidebar-brand__sub">Catering Services</span>
+                            <span class="sidebar-brand__sub">Admin Portal</span>
                         </div>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
@@ -426,13 +427,13 @@ function emarioh_render_admin_payment_rows(PDO $db, array $bookings, callable $e
                 <div class="offcanvas-body p-0">
                     <div class="sidebar-inner d-flex flex-column h-100">
                         <div class="sidebar-brand">
-                            <a href="index.php" class="sidebar-brand__link text-decoration-none" id="dashboardSidebarLabel" aria-label="Emarioh Catering Services Admin Dashboard">
+                            <a href="index.php" class="sidebar-brand__link text-decoration-none" id="dashboardSidebarLabel" aria-label="Emarioh Catering Services Admin Portal">
                                 <span class="sidebar-brand__frame">
                                     <img src="assets/images/logo.jpg" alt="Emarioh Catering Services" class="sidebar-brand__logo">
                                 </span>
                                 <span class="sidebar-brand__copy">
                                     <span class="sidebar-brand__name">Emarioh</span>
-                                    <span class="sidebar-brand__sub">Catering Services</span>
+                                    <span class="sidebar-brand__sub">Admin Portal</span>
                                 </span>
                             </a>
                         </div>
@@ -524,131 +525,148 @@ function emarioh_render_admin_payment_rows(PDO $db, array $bookings, callable $e
     </div>
 
     <div class="modal fade booking-modal booking-details-modal" id="paymentDetailsModal" tabindex="-1" aria-labelledby="paymentDetailsModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content booking-modal__content">
-                <div class="modal-header booking-modal__header booking-details-modal__header">
-                    <div>
-                        <h2 class="booking-modal__title" id="paymentDetailsModalLabel">Invoice</h2>
-                        <p class="booking-details-modal__subtitle" id="paymentDetailsSummary">Client</p>
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable pmd-dialog">
+            <div class="modal-content booking-modal__content pmd-content">
+                <div class="modal-header booking-modal__header pmd-header">
+                    <div class="pmd-header__info">
+                        <div class="pmd-header__kicker-row">
+                            <span class="panel-heading__eyebrow">Invoice Details</span>
+                            <span class="pmd-ref-badge" id="paymentDetailsBookingReference">-</span>
+                        </div>
+                        <h2 class="booking-modal__title pmd-header__title" id="paymentDetailsModalLabel">Invoice</h2>
+                        <div class="pmd-header__meta">
+                            <span class="pmd-meta-item">
+                                <i class="bi bi-person" aria-hidden="true"></i>
+                                <strong id="paymentDetailsSummary">Client</strong>
+                            </span>
+                            <span class="pmd-meta-sep" aria-hidden="true">&middot;</span>
+                            <span class="pmd-meta-item">
+                                <i class="bi bi-stars" aria-hidden="true"></i>
+                                <span id="paymentDetailsEventName">Event</span>
+                            </span>
+                            <span class="pmd-meta-sep" aria-hidden="true">&middot;</span>
+                            <span class="pmd-meta-item">
+                                <i class="bi bi-calendar-event" aria-hidden="true"></i>
+                                <span id="paymentDetailsEventSchedule">Schedule</span>
+                            </span>
+                        </div>
                     </div>
-                    <div class="booking-details-modal__header-actions">
+                    <div class="booking-details-modal__header-actions pmd-header__actions">
                         <span class="status-pill status-pill--pending" id="paymentDetailsStatus">Open</span>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                 </div>
-                <div class="modal-body booking-modal__body">
-                    <div class="booking-details-grid payment-details-grid--simple">
-                        <section class="booking-details-card booking-details-card--full payment-summary-card">
-                            <div class="payment-overview-grid">
-                                <article class="payment-overview-item">
-                                    <span>Client</span>
-                                    <strong id="paymentDetailsClientName">Not provided</strong>
-                                    <p id="paymentDetailsBookingReference">Not provided</p>
-                                </article>
-                                <article class="payment-overview-item">
-                                    <span>Event</span>
-                                    <strong id="paymentDetailsEventName">Not provided</strong>
-                                    <p id="paymentDetailsEventSchedule">Not provided</p>
-                                </article>
-                                <article class="payment-overview-item">
-                                    <span>Amount</span>
-                                    <strong id="paymentDetailsAmount">Not provided</strong>
-                                    <p id="paymentDetailsDueDate">Not provided</p>
-                                </article>
-                                <article class="payment-overview-item">
-                                    <span>Method</span>
-                                    <strong id="paymentDetailsMethod">Not provided</strong>
-                                    <p id="paymentDetailsStage">Not provided</p>
-                                </article>
-                            </div>
-                        </section>
-                        <section class="booking-details-card booking-details-card--full payment-details-card--compact">
-                            <h3 class="booking-details-card__title">Summary</h3>
-                            <div class="payment-details-summary-grid payment-details-summary-grid--compact">
-                                <article class="payment-details-summary-item">
-                                    <span>Paid</span>
-                                    <strong id="paymentDetailsTotalPaid">Not provided</strong>
-                                </article>
-                                <article class="payment-details-summary-item">
-                                    <span>Balance</span>
-                                    <strong id="paymentDetailsPendingBalance">Not provided</strong>
-                                </article>
-                                <article class="payment-details-summary-item">
-                                    <span>Last Update</span>
-                                    <strong id="paymentDetailsLastPayment">Not provided</strong>
-                                </article>
-                            </div>
-                        </section>
-                        <section class="booking-details-card booking-details-card--full">
-                            <div class="payment-receipt-card__head">
-                                <h3 class="booking-details-card__title">Receipt</h3>
-                                <div class="payment-receipt-card__actions">
-                                    <button class="action-btn action-btn--soft" id="paymentDetailsOpenReceiptButton" type="button" hidden>Open Receipt</button>
-                                    <button class="action-btn action-btn--soft" id="paymentDetailsReminderButton" type="button" hidden>Down Payment Reminder</button>
-                                    <button class="action-btn action-btn--soft" id="paymentDetailsManualPaymentButton" type="button" hidden>Record Manual Payment</button>
-                                    <button class="action-btn action-btn--primary" id="paymentDetailsConfirmButton" type="button" hidden>Refresh Status</button>
-                                </div>
-                            </div>
-                            <div class="payment-receipt-empty" id="paymentDetailsReceiptEmpty">No receipt yet.</div>
-                            <div class="payment-receipt-preview" id="paymentDetailsReceiptPreview" hidden>
-                                <div class="payment-receipt-preview__frame">
-                                    <img id="paymentDetailsReceiptImage" alt="Client receipt preview">
-                                </div>
-                                <div class="payment-receipt-preview__meta">
-                                    <article class="payment-receipt-preview__item">
-                                        <span>Uploaded</span>
-                                        <strong id="paymentDetailsReceiptUploadedAt">Not provided</strong>
-                                    </article>
-                                    <article class="payment-receipt-preview__item">
-                                        <span>File Name</span>
-                                        <strong id="paymentDetailsReceiptFileName">Not provided</strong>
-                                    </article>
-                                </div>
-                                <p class="payment-receipt-preview__note" id="paymentDetailsReceiptNote">No receipt note provided.</p>
-                            </div>
-                        </section>
-                        <section class="booking-details-card booking-details-card--full payment-manual-card" id="paymentManualPaymentCard" hidden>
-                            <h3 class="booking-details-card__title">Manual Payment</h3>
-                            <form class="payment-manual-form" id="paymentManualPaymentForm" autocomplete="off">
-                                <div class="payment-manual-grid">
-                                    <label class="payment-manual-field" for="paymentManualAmount">
-                                        <span>Amount Paid</span>
-                                        <input class="form-control" id="paymentManualAmount" name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required>
-                                    </label>
-                                    <label class="payment-manual-field" for="paymentManualMethod">
-                                        <span>Method</span>
-                                        <select class="form-control" id="paymentManualMethod" name="payment_method">
-                                            <option value="personal_gcash">Personal GCash</option>
-                                            <option value="cash">Cash</option>
-                                            <option value="bank_transfer">Bank Transfer</option>
-                                            <option value="other">Other</option>
-                                        </select>
-                                    </label>
-                                    <label class="payment-manual-field payment-manual-field--full" for="paymentManualReference">
-                                        <span>System Reference</span>
-                                        <input class="form-control" id="paymentManualReference" name="reference_number" type="text" maxlength="100" placeholder="Generated by system" readonly aria-readonly="true">
-                                    </label>
-                                    <label class="payment-manual-field payment-manual-field--full" for="paymentManualNote">
-                                        <span>Note</span>
-                                        <textarea class="form-control" id="paymentManualNote" name="notes" rows="2" maxlength="500" placeholder="Optional admin note"></textarea>
-                                    </label>
-                                </div>
-                                <p class="payment-manual-feedback" id="paymentManualPaymentFeedback" aria-live="polite"></p>
-                                <div class="payment-manual-actions">
-                                    <button class="action-btn action-btn--ghost" id="paymentManualCancelButton" type="button">Cancel</button>
-                                    <button class="action-btn action-btn--primary" id="paymentManualSubmitButton" type="submit">Save Payment</button>
-                                </div>
-                            </form>
-                        </section>
-                        <section class="booking-details-card booking-details-card--full">
-                            <h3 class="booking-details-card__title">Payment Log</h3>
-                            <div class="payment-log-timeline" id="paymentDetailsLog"></div>
-                            <p class="payment-log-empty" id="paymentDetailsLogEmpty" hidden>No updates yet.</p>
-                        </section>
+
+                <div class="modal-body booking-modal__body pmd-body">
+                    <div class="pmd-finance-strip" aria-label="Payment financial summary">
+                        <article class="pmd-fin-tile">
+                            <span class="pmd-fin-tile__label">Total Amount</span>
+                            <strong class="pmd-fin-tile__value" id="paymentDetailsAmount">PHP 0.00</strong>
+                            <p class="pmd-fin-tile__sub" id="paymentDetailsDueDate">Due date pending</p>
+                        </article>
+                        <article class="pmd-fin-tile pmd-fin-tile--paid">
+                            <span class="pmd-fin-tile__label">Paid</span>
+                            <strong class="pmd-fin-tile__value" id="paymentDetailsTotalPaid">PHP 0.00</strong>
+                            <p class="pmd-fin-tile__sub">Posted payments</p>
+                        </article>
+                        <article class="pmd-fin-tile pmd-fin-tile--balance">
+                            <span class="pmd-fin-tile__label">Remaining Balance</span>
+                            <strong class="pmd-fin-tile__value" id="paymentDetailsPendingBalance">PHP 0.00</strong>
+                            <p class="pmd-fin-tile__sub">Pending collection</p>
+                        </article>
                     </div>
+
+                    <div class="pmd-info-pair">
+                        <article class="pmd-info-card">
+                            <span class="pmd-info-card__label"><i class="bi bi-credit-card-2-front" aria-hidden="true"></i>Payment Method</span>
+                            <strong class="pmd-info-card__value" id="paymentDetailsMethod">PayMongo QRPh</strong>
+                            <p class="pmd-info-card__sub" id="paymentDetailsStage">Awaiting payment</p>
+                        </article>
+                        <article class="pmd-info-card">
+                            <span class="pmd-info-card__label"><i class="bi bi-clock-history" aria-hidden="true"></i>Last Update</span>
+                            <strong class="pmd-info-card__value" id="paymentDetailsLastPayment">No payment posted yet</strong>
+                        </article>
+                    </div>
+
+                    <section class="pmd-section-card payment-manual-card" id="paymentManualPaymentCard" hidden>
+                        <div class="pmd-section-card__head">
+                            <h3 class="pmd-section-card__title"><i class="bi bi-cash-coin" aria-hidden="true"></i>Record Manual Payment</h3>
+                        </div>
+                        <form class="payment-manual-form" id="paymentManualPaymentForm" autocomplete="off">
+                            <div class="payment-manual-grid">
+                                <label class="payment-manual-field" for="paymentManualAmount">
+                                    <span>Amount Paid</span>
+                                    <input class="form-control" id="paymentManualAmount" name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required>
+                                </label>
+                                <label class="payment-manual-field" for="paymentManualMethod">
+                                    <span>Method</span>
+                                    <select class="form-control" id="paymentManualMethod" name="payment_method">
+                                        <option value="personal_gcash">Personal GCash</option>
+                                        <option value="cash">Cash</option>
+                                        <option value="bank_transfer">Bank Transfer</option>
+                                        <option value="other">Other</option>
+                                    </select>
+                                </label>
+                                <label class="payment-manual-field payment-manual-field--full" for="paymentManualReference">
+                                    <span>System Reference</span>
+                                    <input class="form-control" id="paymentManualReference" name="reference_number" type="text" maxlength="100" placeholder="Generated by system" readonly aria-readonly="true">
+                                </label>
+                                <label class="payment-manual-field payment-manual-field--full" for="paymentManualNote">
+                                    <span>Note</span>
+                                    <textarea class="form-control" id="paymentManualNote" name="notes" rows="2" maxlength="500" placeholder="Optional admin note"></textarea>
+                                </label>
+                            </div>
+                            <p class="payment-manual-feedback" id="paymentManualPaymentFeedback" aria-live="polite"></p>
+                            <div class="payment-manual-actions">
+                                <button class="action-btn action-btn--ghost" id="paymentManualCancelButton" type="button">Cancel</button>
+                                <button class="action-btn action-btn--primary" id="paymentManualSubmitButton" type="submit">Save Payment</button>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section class="pmd-section-card">
+                        <div class="pmd-section-card__head">
+                            <h3 class="pmd-section-card__title"><i class="bi bi-receipt" aria-hidden="true"></i>Receipt</h3>
+                            <button class="action-btn action-btn--soft pmd-receipt-open-btn" id="paymentDetailsOpenReceiptButton" type="button" hidden>
+                                <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                                <span>Open Receipt</span>
+                            </button>
+                        </div>
+                        <div class="payment-receipt-empty" id="paymentDetailsReceiptEmpty">No receipt uploaded yet.</div>
+                        <div class="payment-receipt-preview" id="paymentDetailsReceiptPreview" hidden>
+                            <div class="payment-receipt-preview__frame">
+                                <img id="paymentDetailsReceiptImage" alt="Client receipt preview">
+                            </div>
+                            <div class="payment-receipt-preview__meta">
+                                <article class="payment-receipt-preview__item">
+                                    <span>Uploaded</span>
+                                    <strong id="paymentDetailsReceiptUploadedAt">Not provided</strong>
+                                </article>
+                                <article class="payment-receipt-preview__item">
+                                    <span>File Name</span>
+                                    <strong id="paymentDetailsReceiptFileName">Not provided</strong>
+                                </article>
+                            </div>
+                            <p class="payment-receipt-preview__note" id="paymentDetailsReceiptNote">No receipt note provided.</p>
+                        </div>
+                    </section>
+
+                    <section class="pmd-section-card pmd-section-card--soft">
+                        <div class="pmd-section-card__head">
+                            <h3 class="pmd-section-card__title"><i class="bi bi-journal-check" aria-hidden="true"></i>Payment Log</h3>
+                        </div>
+                        <div class="payment-log-timeline" id="paymentDetailsLog"></div>
+                        <p class="payment-log-empty" id="paymentDetailsLogEmpty" hidden>No updates yet.</p>
+                    </section>
                 </div>
-                <div class="modal-footer booking-modal__footer">
-                    <button class="action-btn action-btn--primary" type="button" data-bs-dismiss="modal">Close</button>
+
+                <div class="modal-footer booking-modal__footer pmd-footer" id="paymentDetailsFooter">
+                    <button class="action-btn action-btn--ghost" type="button" data-bs-dismiss="modal">Close</button>
+                    <div class="pmd-footer__actions" id="paymentDetailsFooterActions">
+                        <button class="action-btn action-btn--soft" id="paymentDetailsReminderButton" type="button" hidden>Down Payment Reminder</button>
+                        <button class="action-btn action-btn--primary" id="paymentDetailsManualPaymentButton" type="button" hidden>Record Manual Payment</button>
+                        <button class="action-btn action-btn--primary" id="paymentDetailsConfirmButton" type="button" hidden>Refresh Status</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -677,6 +695,6 @@ function emarioh_render_admin_payment_rows(PDO $db, array $bookings, callable $e
     <?= emarioh_render_vendor_runtime_assets(true); ?>
     <script src="assets/js/auth-api.js"></script>
     <script src="assets/js/logout-confirmation.js"></script>
-    <script src="assets/js/pages/index.js?v=20260710b"></script>
+    <script src="assets/js/pages/index.js?v=20261204c"></script>
 </body>
 </html>

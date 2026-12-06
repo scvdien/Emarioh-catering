@@ -1477,6 +1477,33 @@ function renderBillingContextState(state, billingMeta) {
     setText("billingInvoiceTotalContractValue", billingMeta.totalAmount || "PHP 0.00");
     setText("billingInvoicePaidValue", billingMeta.totalPaid);
     setText("billingInvoiceBalanceValue", billingMeta.pendingBalance);
+
+    const addonsBlock = document.getElementById("billingInvoiceAddonsBlock");
+    const addonsListEl = document.getElementById("billingInvoiceAddonsList");
+    const addonsTotalEl = document.getElementById("billingInvoiceAddonsTotalValue");
+    const addons = Array.isArray(billingMeta.addons) ? billingMeta.addons : [];
+    if (addonsBlock && addonsListEl) {
+        if (addons.length === 0) {
+            addonsBlock.hidden = true;
+            addonsListEl.innerHTML = "";
+        } else {
+            addonsBlock.hidden = false;
+            if (addonsTotalEl) {
+                addonsTotalEl.textContent = billingMeta.addonsTotalValue > 0.009
+                    ? billingMeta.addonsTotal
+                    : "Pending pricing";
+            }
+            const escapeStr = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            const rows = [];
+            addons.forEach((item) => {
+                const qty = Number(item.quantity || 1);
+                const label = `${item.item_name || "Add-on"}${qty > 1 ? ` × ${qty}` : ""}${item.specs_note ? ` (${item.specs_note})` : ""}`;
+                const amountLabel = item.status === "priced" ? (item.line_total_label || "PHP 0.00") : "TBD";
+                rows.push(`<div class="billing-invoice-addon-row"><span>${escapeStr(label)}</span><strong>${escapeStr(amountLabel)}</strong></div>`);
+            });
+            addonsListEl.innerHTML = rows.join("");
+        }
+    }
 }
 
 function renderBillingPaymentState(state, billingMeta, isApproved) {
@@ -1582,7 +1609,14 @@ function renderBillingReceiptState(state, billingMeta, isApproved) {
     const guestPax = bookingRequest?.guestCount ? `${bookingRequest.guestCount} pax` : "Standard";
     setText("billingPaidGuests", guestPax);
     setText("billingPaidBookingRef", bookingRequest?.reference || billingMeta.invoiceNumber || "REQ-TBA");
-    setText("billingPaidTotalContract", billingMeta.totalPaid || billingMeta.amountDue || "PHP 0.00");
+    const hasPricedAddons = billingMeta.addonsTotalValue > 0.009;
+    setHidden("billingPaidBaseRow", !hasPricedAddons);
+    setHidden("billingPaidAddonsRow", !hasPricedAddons);
+    if (hasPricedAddons) {
+        setText("billingPaidBaseAmount", billingMeta.baseAmount || "PHP 0.00");
+        setText("billingPaidAddonsAmount", billingMeta.addonsTotal || "PHP 0.00");
+    }
+    setText("billingPaidTotalContract", billingMeta.totalAmount || billingMeta.totalPaid || billingMeta.amountDue || "PHP 0.00");
     setText("billingPaidTotalSettled", billingMeta.totalPaid || billingMeta.amountDue || "PHP 0.00");
 
     if (receiptIntroText) {
@@ -1713,6 +1747,16 @@ function estimateBookingTotalAmount(bookingRequest) {
 
     if (!selectedPackage) {
         return 0;
+    }
+
+    const candidateRate = String(selectedTier?.price || selectedPackage.rateLabel || "");
+    const isPerHeadPackage = selectedPackage.group === "per-head"
+        || /\/\s*head|\bper\s+head\b/i.test(candidateRate);
+
+    if (isPerHeadPackage) {
+        const unitAmount = parseCurrencyAmount(candidateRate);
+        const effectiveGuestCount = guestCount > 0 ? guestCount : 50;
+        return unitAmount * effectiveGuestCount;
     }
 
     if (selectedTier?.price) {
@@ -2055,6 +2099,11 @@ function buildBillingPageMeta(bookingRequest, billingDetails) {
         amountToPayValue: currentPaymentOption?.amountValue || amountToPayNowValue || pendingBalanceValue,
         totalAmount,
         totalAmountValue,
+        baseAmount: billingDetails?.baseAmount || totalAmount,
+        baseAmountValue: Number.isFinite(billingDetails?.baseAmountValue) ? Number(billingDetails.baseAmountValue) : totalAmountValue,
+        addonsTotal: billingDetails?.addonsTotal || "PHP 0.00",
+        addonsTotalValue: Number.isFinite(billingDetails?.addonsTotalValue) ? Number(billingDetails.addonsTotalValue) : 0,
+        addons: Array.isArray(billingDetails?.addons) ? billingDetails.addons : [],
         pendingBalance,
         pendingBalanceValue,
         totalPaid,

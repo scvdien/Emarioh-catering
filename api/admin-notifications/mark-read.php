@@ -8,6 +8,17 @@ emarioh_require_method('POST');
 $db = emarioh_db();
 emarioh_require_role('admin');
 $data = emarioh_request_data();
+
+if (!empty($data['mark_all'])) {
+    $updatedCount = emarioh_mark_all_admin_notifications_read($db);
+
+    emarioh_success([
+        'message' => 'All notifications marked as read.',
+        'updated_count' => $updatedCount,
+        'unread_total' => emarioh_count_unread_admin_notifications($db),
+    ]);
+}
+
 $notificationId = (int) ($data['notification_id'] ?? $data['id'] ?? 0);
 
 if ($notificationId < 1) {

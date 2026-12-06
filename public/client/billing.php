@@ -33,7 +33,7 @@ $packageCatalogJson = json_encode(
     <title>Emarioh Catering Services Client Billing</title>
     <?= emarioh_render_vendor_head_assets(); ?>
     <link rel="stylesheet" href="assets/css/client-sidebar-parity.css?v=20261119a">
-    <link rel="stylesheet" href="assets/css/pages/client-billing.css?v=20260904z">
+    <link rel="stylesheet" href="assets/css/pages/client-billing.css?v=20261206c">
 </head>
 <body class="dashboard-page client-dashboard-page client-page--sticky-topbar client-billing-page" data-auth-guard="client">
     <div class="dashboard-shell container-fluid">
@@ -260,6 +260,13 @@ $packageCatalogJson = json_encode(
                                                 <strong id="billingInvoiceOptionValue">Payment</strong>
                                             </div>
                                         </div>
+                                        <div class="billing-invoice-addons" id="billingInvoiceAddonsBlock" hidden>
+                                            <div class="billing-invoice-addons__head">
+                                                <span><i class="bi bi-stars me-1" aria-hidden="true"></i>Event Add-ons</span>
+                                                <strong id="billingInvoiceAddonsTotalValue">PHP 0.00</strong>
+                                            </div>
+                                            <div class="billing-invoice-addons__list" id="billingInvoiceAddonsList"></div>
+                                        </div>
                                         <div class="billing-invoice-summary-block">
                                             <div class="billing-invoice-summary">
                                                 <article class="billing-mini-stat billing-mini-stat--compact">
@@ -322,6 +329,14 @@ $packageCatalogJson = json_encode(
                                     </div>
 
                                     <div class="billing-paid-ledger">
+                                        <div class="billing-paid-ledger__row" id="billingPaidBaseRow" hidden>
+                                            <span>Base Catering Package</span>
+                                            <strong id="billingPaidBaseAmount">PHP 0.00</strong>
+                                        </div>
+                                        <div class="billing-paid-ledger__row" id="billingPaidAddonsRow" hidden>
+                                            <span>Event Add-ons</span>
+                                            <strong id="billingPaidAddonsAmount">PHP 0.00</strong>
+                                        </div>
                                         <div class="billing-paid-ledger__row">
                                             <span>Total Contract Amount</span>
                                             <strong id="billingPaidTotalContract">PHP 0.00</strong>
@@ -430,69 +445,98 @@ $packageCatalogJson = json_encode(
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <?php foreach ($paymentHistory as $historyItem):
+                                        <?php
+                                        $compactHistoryPackageLabel = static function (string $label): string {
+                                            $trimmed = trim($label);
+                                            if ($trimmed === '') {
+                                                return 'Standard Package';
+                                            }
+                                            if (preg_match('/^(.+?)\s*-\s*PHP\s*([\d,]+)\s*\/\s*HEAD$/i', $trimmed, $m)) {
+                                                $baseTitle = trim($m[1]);
+                                                if (str_contains(str_replace(',', '', $baseTitle), str_replace(',', '', $m[2]))) {
+                                                    return $baseTitle;
+                                                }
+                                            }
+                                            return $trimmed;
+                                        };
+                                        foreach ($paymentHistory as $historyItem):
                                             $invoiceNum = (string) ($historyItem['invoice_number'] ?? '');
                                             $receiptRef = (string) ($historyItem['receipt_reference'] ?? $invoiceNum);
                                             $receiptId = (int) ($historyItem['receipt_id'] ?? 0);
-                                            $eventDateStr = emarioh_format_booking_date_label((string) ($historyItem['event_date'] ?? ''));
-                                            $paidDateStr = !empty($historyItem['paid_at']) ? date('M j, Y - g:i A', strtotime((string) $historyItem['paid_at'])) : 'Recently';
+                                            $eventDateTs = !empty($historyItem['event_date']) ? strtotime((string) $historyItem['event_date']) : false;
+                                            $eventDateCompact = $eventDateTs !== false ? date('M j, Y', $eventDateTs) : emarioh_format_booking_date_label((string) ($historyItem['event_date'] ?? ''));
+                                            $paidTs = !empty($historyItem['paid_at']) ? strtotime((string) $historyItem['paid_at']) : false;
+                                            $paidDateOnly = $paidTs !== false ? date('M j, Y', $paidTs) : 'Recently';
+                                            $paidTimeOnly = $paidTs !== false ? date('g:i A', $paidTs) : '';
+                                            $paymentMethod = trim((string) ($historyItem['payment_method'] ?? '')) ?: 'Manual Payment';
+                                            $paidSubline = $paidTimeOnly !== '' ? ($paidTimeOnly . ' · ' . $paymentMethod) : $paymentMethod;
                                             $amountPaid = (float) ($historyItem['amount_paid'] ?? 0);
                                             $receiptUrl = 'client-payment-receipt.php?invoice=' . rawurlencode($invoiceNum) . ($receiptId > 0 ? '&receipt=' . $receiptId : '');
                                             $receiptCount = (int) ($historyItem['receipt_count'] ?? 1);
                                             $receipts = (array) ($historyItem['receipts'] ?? []);
+                                            $eventTypeLabel = (string) ($historyItem['event_type'] ?? 'Catering');
+                                            $bookingRefLabel = trim((string) ($historyItem['booking_reference'] ?? ''));
+                                            $compactPkgLabel = $compactHistoryPackageLabel((string) ($historyItem['package_label'] ?? 'Standard Package'));
                                         ?>
                                             <tr>
                                                 <td>
-                                                    <span class="d-block fw-semibold text-dark"><?= htmlspecialchars($paidDateStr, ENT_QUOTES, 'UTF-8') ?></span>
-                                                    <span class="d-block text-secondary small"><?= htmlspecialchars((string) ($historyItem['payment_method'] ?? 'Manual Payment'), ENT_QUOTES, 'UTF-8') ?></span>
+                                                    <div class="bh-cell-stack">
+                                                        <span class="bh-cell-primary bh-nowrap"><?= htmlspecialchars($paidDateOnly, ENT_QUOTES, 'UTF-8') ?></span>
+                                                        <span class="bh-cell-sub"><?= htmlspecialchars($paidSubline, ENT_QUOTES, 'UTF-8') ?></span>
+                                                    </div>
                                                 </td>
                                                 <td>
-                                                    <span class="d-block fw-semibold text-dark"><?= htmlspecialchars($invoiceNum, ENT_QUOTES, 'UTF-8') ?></span>
-                                                    <?php if ($receiptCount > 1): ?>
-                                                        <span class="billing-receipt-multi-pill" title="<?= $receiptCount ?> payments completed">
-                                                            <i class="bi bi-collection-fill"></i> <?= $receiptCount ?> Receipts Issued
+                                                    <div class="bh-cell-stack">
+                                                        <span class="bh-cell-primary bh-nowrap"><?= htmlspecialchars($invoiceNum, ENT_QUOTES, 'UTF-8') ?></span>
+                                                        <?php if ($receiptCount > 1): ?>
+                                                            <span class="bh-cell-sub bh-nowrap"><?= $receiptCount ?> Receipts · DP &amp; Balance</span>
+                                                        <?php else: ?>
+                                                            <span class="bh-cell-code bh-nowrap"><?= htmlspecialchars($receiptRef, ENT_QUOTES, 'UTF-8') ?></span>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <div class="bh-cell-stack">
+                                                        <span class="bh-cell-primary">
+                                                            <?= htmlspecialchars($eventTypeLabel, ENT_QUOTES, 'UTF-8') ?>
+                                                            <?php if ($bookingRefLabel !== ''): ?>
+                                                                <span class="bh-cell-ref"><?= htmlspecialchars($bookingRefLabel, ENT_QUOTES, 'UTF-8') ?></span>
+                                                            <?php endif; ?>
                                                         </span>
-                                                        <span class="d-block text-secondary small" style="font-size: 0.72rem; margin-top: 0.15rem;">Down Payment &amp; Balance</span>
-                                                    <?php else: ?>
-                                                        <span class="d-block text-secondary small font-monospace"><?= htmlspecialchars($receiptRef, ENT_QUOTES, 'UTF-8') ?></span>
-                                                    <?php endif; ?>
+                                                        <span class="bh-cell-sub"><?= htmlspecialchars($compactPkgLabel, ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars($eventDateCompact, ENT_QUOTES, 'UTF-8') ?></span>
+                                                    </div>
                                                 </td>
                                                 <td>
-                                                    <span class="d-block fw-semibold text-dark"><?= htmlspecialchars((string) ($historyItem['event_type'] ?? 'Catering'), ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars((string) ($historyItem['booking_reference'] ?? ''), ENT_QUOTES, 'UTF-8') ?>)</span>
-                                                    <span class="d-block text-secondary small"><?= htmlspecialchars((string) ($historyItem['package_label'] ?? 'Standard Package'), ENT_QUOTES, 'UTF-8') ?> • Event Date: <?= htmlspecialchars($eventDateStr, ENT_QUOTES, 'UTF-8') ?></span>
+                                                    <div class="bh-cell-stack">
+                                                        <strong class="bh-amount-val bh-nowrap">PHP <?= number_format($amountPaid, 2) ?></strong>
+                                                        <?php if ($receiptCount > 1 && count($receipts) >= 2):
+                                                            $dpAmt = (float) ($receipts[0]['amount_reported'] ?? 0);
+                                                            $balAmt = (float) ($receipts[1]['amount_reported'] ?? 0);
+                                                        ?>
+                                                            <span class="bh-cell-sub bh-nowrap" title="Payment installment breakdown">₱<?= number_format($dpAmt, 0) ?> DP + ₱<?= number_format($balAmt, 0) ?> Bal</span>
+                                                        <?php endif; ?>
+                                                    </div>
                                                 </td>
-                                                <td>
-                                                    <strong class="text-success fs-6">PHP <?= number_format($amountPaid, 2) ?></strong>
-                                                    <?php if ($receiptCount > 1 && count($receipts) >= 2): 
-                                                        $dpAmt = (float) ($receipts[0]['amount_reported'] ?? 0);
-                                                        $balAmt = (float) ($receipts[1]['amount_reported'] ?? 0);
-                                                    ?>
-                                                        <div class="billing-history-settled-breakdown" title="Payment installment breakdown">
-                                                            <span>₱<?= number_format($dpAmt, 0) ?> DP</span> + <span>₱<?= number_format($balAmt, 0) ?> Balance</span>
-                                                        </div>
-                                                    <?php endif; ?>
-                                                </td>
-                                                <td>
+                                                <td class="text-center">
                                                     <span class="status-pill status-pill--confirmed">Paid</span>
                                                 </td>
-                                                <td>
+                                                <td class="text-center">
                                                     <div class="billing-history-actions">
-                                                        <a href="<?= htmlspecialchars($receiptUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener" class="booking-request-action booking-request-action--view" title="View Official Digital Receipts">
-                                                            <i class="bi bi-eye"></i> <?= $receiptCount > 1 ? 'View Receipts (' . $receiptCount . ')' : 'View Receipt' ?>
-                                                        </a>
                                                         <?php if ($receiptCount > 1 && !empty($receipts)): ?>
-                                                            <div class="billing-history-direct-receipts">
-                                                                <?php foreach ($receipts as $idx => $r):
-                                                                    $rId = (int) ($r['id'] ?? 0);
-                                                                    $rLabel = ($idx === 0) ? 'DP Receipt' : 'Balance Receipt';
-                                                                    if ($receiptCount > 2) { $rLabel = 'Receipt #' . ($idx + 1); }
-                                                                    $rSingleUrl = 'client-payment-receipt.php?invoice=' . rawurlencode($invoiceNum) . '&receipt=' . $rId;
-                                                                ?>
-                                                                    <a href="<?= htmlspecialchars($rSingleUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener" class="billing-receipt-chip" title="Directly open <?= $rLabel ?>">
-                                                                        <i class="bi bi-file-earmark-check"></i> <?= $rLabel ?>
-                                                                    </a>
-                                                                <?php endforeach; ?>
-                                                            </div>
+                                                            <?php foreach ($receipts as $idx => $r):
+                                                                $rId = (int) ($r['id'] ?? 0);
+                                                                $rLabel = ($idx === 0) ? 'DP Receipt' : 'Balance Receipt';
+                                                                if ($receiptCount > 2) { $rLabel = 'Receipt #' . ($idx + 1); }
+                                                                $rSingleUrl = 'client-payment-receipt.php?invoice=' . rawurlencode($invoiceNum) . '&receipt=' . $rId;
+                                                            ?>
+                                                                <a href="<?= htmlspecialchars($rSingleUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener" class="booking-request-action booking-request-action--view bh-action-btn" title="Open <?= htmlspecialchars($rLabel, ENT_QUOTES, 'UTF-8') ?>">
+                                                                    <i class="bi bi-file-earmark-check"></i><span><?= htmlspecialchars($rLabel, ENT_QUOTES, 'UTF-8') ?></span>
+                                                                </a>
+                                                            <?php endforeach; ?>
+                                                        <?php else: ?>
+                                                            <a href="<?= htmlspecialchars($receiptUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener" class="booking-request-action booking-request-action--view bh-action-btn" title="View Official Digital Receipt">
+                                                                <i class="bi bi-eye"></i><span>View Receipt</span>
+                                                            </a>
                                                         <?php endif; ?>
                                                     </div>
                                                 </td>
@@ -618,10 +662,10 @@ $packageCatalogJson = json_encode(
     <script>
         window.EmariohServerPackageCatalog = <?= $packageCatalogJson ?>;
     </script>
-    <script src="assets/js/package-catalog.js?v=20260413a"></script>
+    <script src="assets/js/package-catalog.js?v=20261204b"></script>
     <script src="assets/js/payment-settings-store.js?v=20260412a"></script>
-    <script src="assets/js/client-portal-state.js?v=20260904e"></script>
-    <script src="assets/js/pages/client-dashboard.js?v=20260709a"></script>
+    <script src="assets/js/client-portal-state.js?v=20261206b"></script>
+    <script src="assets/js/pages/client-dashboard.js?v=20261204a"></script>
 </body>
 </html>
 

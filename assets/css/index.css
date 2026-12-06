@@ -1414,6 +1414,7 @@ button {
 
     .admin-dashboard-page .dashboard-frame,
     .client-dashboard-page .dashboard-frame {
+        position: relative;
         height: 100vh;
         overflow: hidden;
     }

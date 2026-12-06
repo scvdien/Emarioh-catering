@@ -105,6 +105,19 @@ $adminProfileHubHasDataAttr = !empty($adminProfileHubHasDataAttr);
                     </span>
                 </a>
 
+                <a class="admin-profile-item" href="admin-settings-packages.php">
+                    <span class="admin-profile-item__icon admin-profile-item__icon--gold" aria-hidden="true">
+                        <i class="bi bi-journal-richtext"></i>
+                    </span>
+                    <span class="admin-profile-item__copy">
+                        <strong>Packages</strong>
+                        <span>Package pricing, tiers, and menu inclusions</span>
+                    </span>
+                    <span class="admin-profile-item__trail" aria-hidden="true">
+                        <i class="bi bi-chevron-right"></i>
+                    </span>
+                </a>
+
                 <a class="admin-profile-item" href="admin-settings-payment.php">
                     <span class="admin-profile-item__icon admin-profile-item__icon--gold" aria-hidden="true">
                         <i class="bi bi-wallet2"></i>

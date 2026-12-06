@@ -1,0 +1,523 @@
+/* =========================================================
+   Emarioh Admin — Modern Inbox Notifications UI
+   ========================================================= */
+
+.admin-notifications-page .admin-notification-panel {
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 1.35rem;
+    background: #FFFFFF;
+}
+
+/* Top Toolbar: Filter pills + Mark all as read */
+.admin-notifications-page .an-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    padding: 0.9rem 1.15rem;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, #FDFBF7 0%, #FAF6EE 100%);
+}
+
+.admin-notifications-page .an-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.42rem;
+}
+
+.admin-notifications-page .an-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    min-height: 2.3rem;
+    padding: 0.38rem 0.85rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.admin-notifications-page .an-filter-chip:hover {
+    background: rgba(201, 162, 74, 0.12);
+    color: var(--ink);
+}
+
+.admin-notifications-page .an-filter-chip.is-active {
+    border-color: rgba(31, 59, 47, 0.18);
+    background: var(--sidebar-bg);
+    color: #F8F3EA;
+    box-shadow: 0 6px 14px rgba(31, 59, 47, 0.15);
+}
+
+.admin-notifications-page .an-filter-chip__count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.35rem;
+    height: 1.35rem;
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    background: rgba(122, 107, 95, 0.12);
+    color: inherit;
+    font-size: 0.7rem;
+    font-weight: 800;
+}
+
+.admin-notifications-page .an-filter-chip.is-active .an-filter-chip__count {
+    background: rgba(201, 162, 74, 0.28);
+    color: #F8F3EA;
+}
+
+.admin-notifications-page .an-mark-all-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.3rem;
+    padding: 0.38rem 0.9rem;
+    font-size: 0.8rem;
+}
+
+.admin-notifications-page .an-mark-all-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* Notification List */
+.admin-notifications-page .admin-notification-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.admin-notifications-page .admin-notification-item {
+    position: relative;
+    display: grid;
+    grid-template-columns: 2.65rem minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.95rem;
+    padding: 1.05rem 1.25rem;
+    border-bottom: 1px solid rgba(231, 223, 209, 0.72);
+    background: #FFFFFF;
+    box-shadow: none;
+    cursor: pointer;
+    transition: background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.admin-notifications-page .admin-notification-item[hidden] {
+    display: none;
+}
+
+.admin-notifications-page .admin-notification-item::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.75rem;
+    bottom: 0.75rem;
+    width: 3.5px;
+    border-radius: 0 999px 999px 0;
+    background: transparent;
+    transition: background-color 0.16s ease;
+}
+
+.admin-notifications-page .admin-notification-item.is-unread {
+    background: #FFFBF2;
+    box-shadow: none;
+}
+
+.admin-notifications-page .admin-notification-item.is-unread::before {
+    background: var(--accent);
+}
+
+.admin-notifications-page .admin-notification-item.is-unread.an-tone--danger::before {
+    background: #B84237;
+}
+
+.admin-notifications-page .admin-notification-item.is-unread.an-tone--success::before {
+    background: #1B5E42;
+}
+
+.admin-notifications-page .admin-notification-item.is-read {
+    background: #FFFFFF;
+}
+
+.admin-notifications-page .admin-notification-item:hover,
+.admin-notifications-page .admin-notification-item:focus-visible {
+    background: #FAF6EE;
+    box-shadow: none;
+    outline: none;
+}
+
+/* Color-coded Icon Box */
+.admin-notifications-page .admin-notification-item__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.65rem;
+    height: 2.65rem;
+    border-radius: 0.85rem;
+    font-size: 1.05rem;
+    background: rgba(122, 107, 95, 0.1);
+    color: #6B6157;
+    margin-top: 0.08rem;
+}
+
+.admin-notifications-page .an-tone--warning .admin-notification-item__icon,
+.admin-notifications-page .an-tone--warning.is-unread .admin-notification-item__icon {
+    background: rgba(201, 162, 74, 0.16);
+    color: #9A6B16;
+}
+
+.admin-notifications-page .an-tone--success .admin-notification-item__icon,
+.admin-notifications-page .an-tone--success.is-unread .admin-notification-item__icon {
+    background: rgba(27, 94, 66, 0.11);
+    color: #1B5E42;
+}
+
+.admin-notifications-page .an-tone--danger .admin-notification-item__icon,
+.admin-notifications-page .an-tone--danger.is-unread .admin-notification-item__icon {
+    background: rgba(184, 66, 55, 0.11);
+    color: #9E342A;
+}
+
+/* Body */
+.admin-notifications-page .admin-notification-item__body {
+    min-width: 0;
+    display: grid;
+    gap: 0.28rem;
+}
+
+.admin-notifications-page .an-item-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.48rem;
+}
+
+.admin-notifications-page .admin-notification-item h2 {
+    margin: 0;
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: var(--ink);
+    line-height: 1.25;
+}
+
+.admin-notifications-page .admin-notification-item.is-read h2 {
+    font-weight: 700;
+    color: #3D3630;
+}
+
+.admin-notifications-page .an-unread-dot {
+    width: 0.48rem;
+    height: 0.48rem;
+    border-radius: 50%;
+    background: #C98D25;
+    flex-shrink: 0;
+}
+
+.admin-notifications-page .an-tone--danger .an-unread-dot {
+    background: #B84237;
+}
+
+.admin-notifications-page .an-tone--success .an-unread-dot {
+    background: #1B5E42;
+}
+
+.admin-notifications-page .admin-notification-item.is-read .an-unread-dot {
+    display: none;
+}
+
+/* Color-coded Status Pill */
+.admin-notifications-page .an-type-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.56rem;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    background: rgba(122, 107, 95, 0.11);
+    color: #5D534A;
+}
+
+.admin-notifications-page .an-type-pill--warning {
+    background: rgba(201, 162, 74, 0.16);
+    color: #8A6012;
+}
+
+.admin-notifications-page .an-type-pill--success {
+    background: rgba(27, 94, 66, 0.11);
+    color: #1B5E42;
+}
+
+.admin-notifications-page .an-type-pill--danger {
+    background: rgba(184, 66, 55, 0.12);
+    color: #9E342A;
+}
+
+.admin-notifications-page .admin-notification-item__message {
+    margin: 0;
+    color: #5F554C;
+    font-size: 0.85rem;
+    line-height: 1.48;
+}
+
+.admin-notifications-page .an-item-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.65rem;
+    margin-top: 0.18rem;
+}
+
+.admin-notifications-page .an-ref-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.14rem 0.55rem;
+    border: 1px solid rgba(231, 223, 209, 0.95);
+    border-radius: 0.5rem;
+    background: var(--surface-soft);
+    color: #5D534A;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.admin-notifications-page .an-time-mobile {
+    display: none;
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+/* Right side: Timestamp + Subtle Delete */
+.admin-notifications-page .an-item-aside {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-shrink: 0;
+    align-self: center;
+}
+
+.admin-notifications-page .an-time-desktop {
+    color: var(--muted);
+    font-size: 0.74rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.admin-notifications-page .notification-delete-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.15rem;
+    height: 2.15rem;
+    border: 1px solid transparent;
+    border-radius: 0.7rem;
+    background: transparent;
+    color: #9B9085;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.admin-notifications-page .notification-delete-button:hover,
+.admin-notifications-page .notification-delete-button:focus-visible {
+    border-color: rgba(184, 66, 55, 0.24);
+    background: rgba(184, 66, 55, 0.1);
+    color: #9E342A;
+    transform: none;
+}
+
+/* Empty States */
+.admin-notifications-page .admin-notification-empty {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: 0.5rem;
+    padding: 3rem 1.5rem;
+    border: 0;
+    background: #FFFFFF;
+}
+
+.admin-notifications-page .admin-notification-empty[hidden] {
+    display: none;
+}
+
+.admin-notifications-page .admin-notification-empty__icon {
+    width: 3.1rem;
+    height: 3.1rem;
+    border-radius: 1rem;
+    background: rgba(201, 162, 74, 0.14);
+    color: var(--accent-strong);
+    font-size: 1.35rem;
+}
+
+.admin-notifications-page .admin-notification-empty h2 {
+    justify-content: center;
+    margin: 0.15rem 0 0;
+    font-size: 1.02rem;
+    font-weight: 800;
+}
+
+.admin-notifications-page .admin-notification-empty p {
+    margin: 0;
+    max-width: 26rem;
+    color: var(--muted);
+    font-size: 0.84rem;
+}
+
+/* Upgraded Notification Detail & Delete Modals */
+.admin-notifications-page .an-modal-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+    padding: 1.2rem 1.35rem 0.95rem;
+    border-bottom: 1px solid rgba(231, 223, 209, 0.85);
+}
+
+.admin-notifications-page .an-modal-header__copy {
+    min-width: 0;
+    flex: 1 1 auto;
+    display: grid;
+    gap: 0.22rem;
+}
+
+.admin-notifications-page .an-modal-header__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.admin-notifications-page .admin-notification-modal__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    flex-shrink: 0;
+    border-radius: 0.9rem;
+    background: rgba(201, 162, 74, 0.15);
+    color: #9A6B16;
+    font-size: 1.15rem;
+}
+
+.admin-notifications-page .admin-notification-modal__icon.an-icon--success {
+    background: rgba(27, 94, 66, 0.12);
+    color: #1B5E42;
+}
+
+.admin-notifications-page .admin-notification-modal__icon.an-icon--danger {
+    background: rgba(184, 66, 55, 0.12);
+    color: #9E342A;
+}
+
+.admin-notifications-page .admin-notification-modal__icon.an-icon--neutral {
+    background: rgba(122, 107, 95, 0.12);
+    color: #5D534A;
+}
+
+.admin-notifications-page .admin-notification-modal__time {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.admin-notifications-page .an-modal-body {
+    display: grid;
+    gap: 0.95rem;
+    padding: 1.1rem 1.35rem 1.25rem;
+}
+
+.admin-notifications-page .an-modal-body > p {
+    margin: 0;
+    color: var(--ink);
+    font-size: 0.92rem;
+    line-height: 1.6;
+}
+
+.admin-notifications-page .admin-notification-modal__meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.72rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 0.85rem;
+    background: var(--surface-soft);
+    font-size: 0.82rem;
+}
+
+.admin-notifications-page .admin-notification-modal__meta span {
+    color: var(--muted);
+    font-weight: 700;
+}
+
+.admin-notifications-page .admin-notification-modal__meta strong {
+    color: var(--ink);
+    font-weight: 800;
+}
+
+.admin-notifications-page .an-modal-footer {
+    padding: 0.82rem 1.35rem 1rem;
+    border-top: 1px solid rgba(231, 223, 209, 0.85);
+    background: var(--surface-soft);
+}
+
+.admin-notifications-page .an-delete-btn-confirm {
+    border-color: #9E342A;
+    background: #9E342A;
+    color: #FFFFFF;
+}
+
+.admin-notifications-page .an-delete-btn-confirm:hover {
+    border-color: #7E261E;
+    background: #7E261E;
+    color: #FFFFFF;
+}
+
+/* Responsive */
+@media (max-width: 767.98px) {
+    .admin-notifications-page .an-toolbar {
+        padding: 0.75rem 0.9rem;
+    }
+
+    .admin-notifications-page .an-mark-all-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .admin-notifications-page .admin-notification-item {
+        grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+        gap: 0.72rem;
+        padding: 0.9rem 0.95rem;
+    }
+
+    .admin-notifications-page .admin-notification-item__icon {
+        width: 2.25rem;
+        height: 2.25rem;
+        border-radius: 0.72rem;
+        font-size: 0.92rem;
+    }
+
+    .admin-notifications-page .an-time-desktop {
+        display: none;
+    }
+
+    .admin-notifications-page .an-time-mobile {
+        display: inline;
+    }
+
+    .admin-notifications-page .notification-delete-button {
+        width: 2rem;
+        height: 2rem;
+    }
+}

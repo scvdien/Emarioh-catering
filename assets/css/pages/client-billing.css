@@ -4914,9 +4914,9 @@ button {
         min-height: 0 !important;
         display: flex !important;
         flex-direction: column !important;
-        justify-content: center !important;
+        justify-content: flex-start !important;
         align-items: center !important;
-        padding: 0.85rem 1.85rem 1rem !important;
+        padding: 1.25rem 1.85rem 1.75rem !important;
         overflow-x: hidden !important;
         overflow-y: auto !important;
         margin: 0 !important;
@@ -4945,18 +4945,18 @@ button {
     #billingApprovedContent:not([hidden]) {
         display: flex !important;
         flex-direction: column !important;
-        justify-content: center !important;
+        justify-content: flex-start !important;
         align-items: center !important;
         width: 100% !important;
         height: auto !important;
         max-height: none !important;
-        margin: auto auto !important;
+        margin: auto 0 !important;
     }
 
     .billing-payment-section {
         width: 100% !important;
         max-width: 74rem !important;
-        margin: auto auto !important;
+        margin: 0 auto !important;
     }
 
     .billing-payment-grid {
@@ -5597,46 +5597,118 @@ button {
     max-width: 72rem;
 }
 
+#billingHistoryModal .admin-table--billing-history {
+    width: 100%;
+    min-width: 860px;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
 #billingHistoryModal .admin-table--billing-history th {
-    padding: 0.95rem 1.1rem;
+    padding: 0.85rem 1rem;
     background: #FAF7F2;
-    color: #4C3C30;
-    font-size: 0.8rem;
-    font-weight: 700;
+    color: #5f4f42;
+    font-size: 0.72rem;
+    font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     border-bottom: 1px solid rgba(226, 218, 206, 0.9);
+    white-space: nowrap;
+}
+
+#billingHistoryModal .admin-table--billing-history th:nth-child(5),
+#billingHistoryModal .admin-table--billing-history th:nth-child(6) {
+    text-align: center;
 }
 
 #billingHistoryModal .admin-table--billing-history td {
-    padding: 1.1rem 1.1rem;
-    border-bottom: 1px solid rgba(226, 218, 206, 0.6);
+    padding: 1rem;
+    border-bottom: 1px solid rgba(226, 218, 206, 0.55);
     vertical-align: middle;
+    transition: background-color 0.16s ease;
+}
+
+#billingHistoryModal .admin-table--billing-history tbody tr:hover td {
+    background: rgba(200, 164, 107, 0.045);
 }
 
 #billingHistoryModal .admin-table--billing-history tr:last-child td {
     border-bottom: none;
 }
 
-.billing-history-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
+.bh-cell-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.18rem;
 }
 
-.billing-history-actions .booking-request-action {
+.bh-cell-primary {
+    color: #2d211b;
+    font-size: 0.89rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.bh-cell-ref {
+    margin-left: 0.32rem;
+    color: #8c7b6d;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.bh-cell-sub {
+    color: #77675b;
+    font-size: 0.78rem;
+    font-weight: 500;
+    line-height: 1.35;
+}
+
+.bh-cell-code {
+    color: #8c7b6d;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.73rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.bh-amount-val {
+    color: #1b5e42;
+    font-size: 0.94rem;
+    font-weight: 800;
+    line-height: 1.25;
+}
+
+.bh-nowrap {
+    white-space: nowrap;
+}
+
+.billing-history-actions {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.36rem;
+    min-width: 7.8rem;
+}
+
+.billing-history-actions .booking-request-action,
+.billing-history-actions .bh-action-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.45rem;
-    padding: 0.46rem 0.92rem;
+    gap: 0.4rem;
+    width: 100%;
+    padding: 0.45rem 0.85rem;
     border-radius: 999px;
     border: 1px solid rgba(184, 142, 54, 0.42);
     background: #FAF6EF;
     color: #8C6A24;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     font-weight: 700;
     line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+}
     white-space: nowrap;
     text-decoration: none;
     cursor: pointer;
@@ -5694,13 +5766,6 @@ button {
     color: #6C5D53;
     margin-top: 0.25rem;
     white-space: nowrap;
-}
-
-.billing-history-actions {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.35rem;
 }
 
 .billing-history-direct-receipts {
@@ -6190,5 +6255,77 @@ button {
     .billing-history-topbar-btn i {
         font-size: 0.78rem;
     }
+}
+
+/* Event Add-ons Breakdown inside Client Billing Invoice Card */
+.billing-invoice-addons {
+    margin-top: 0.85rem;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid rgba(183, 142, 52, 0.24);
+    border-radius: 0.85rem;
+    background: #fcf9f2;
+}
+
+.billing-invoice-addons[hidden] {
+    display: none;
+}
+
+.billing-invoice-addons__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+    padding-bottom: 0.42rem;
+    border-bottom: 1px dashed rgba(95, 71, 53, 0.14);
+}
+
+.billing-invoice-addons__head span {
+    color: #5f4f42;
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.billing-invoice-addons__head i {
+    color: #b78e34;
+}
+
+.billing-invoice-addons__head strong {
+    color: #1b5e42;
+    font-size: 0.8rem;
+    font-weight: 800;
+}
+
+.billing-invoice-addons__list {
+    display: grid;
+    gap: 0.32rem;
+}
+
+.billing-invoice-addon-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.6rem;
+    font-size: 0.78rem;
+    line-height: 1.35;
+}
+
+.billing-invoice-addon-row span {
+    color: #5c4d41;
+    font-weight: 600;
+}
+
+.billing-invoice-addon-row strong {
+    color: #2d211b;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.billing-invoice-addon-row--base {
+    padding-bottom: 0.26rem;
+    margin-bottom: 0.1rem;
+    border-bottom: 1px solid rgba(95, 71, 53, 0.08);
 }
 

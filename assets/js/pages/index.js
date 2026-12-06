@@ -283,6 +283,7 @@ document.addEventListener("DOMContentLoaded", () => {
             : fallbackBalanceValue;
 
         paymentManualPaymentCard.hidden = false;
+        paymentManualPaymentCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
 
         if (paymentManualAmountField) {
             paymentManualAmountField.value = formatPaymentInputAmount(defaultAmountValue);
@@ -577,6 +578,14 @@ document.addEventListener("DOMContentLoaded", () => {
             paymentDetailsManualPaymentButton.hidden = !canRecordManualPayment;
         }
 
+        const paymentFooter = document.getElementById("paymentDetailsFooter");
+        const paymentFooterActions = document.getElementById("paymentDetailsFooterActions");
+        const hasFooterActions = canSendReminder || canRecordManualPayment || canConfirm;
+        if (paymentFooterActions) {
+            paymentFooterActions.hidden = !hasFooterActions;
+        }
+        paymentFooter?.classList.toggle("pmd-footer--has-actions", hasFooterActions);
+
         if (!canRecordManualPayment) {
             hideManualPaymentForm();
         }
@@ -773,6 +782,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 const [date = "", eventName = "", packageName = "", venueName = "", status = "Completed"] = entry.split("^");
                 return { date, eventName, packageName, venueName, status };
             });
+
+        const historyCountEl = document.getElementById("clientDetailsHistoryCount");
+        if (historyCountEl) {
+            historyCountEl.textContent = String(entries.length);
+        }
 
         if (!entries.length) {
             historyEmptyState.hidden = false;
@@ -1238,6 +1252,8 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const {
+            bookingId,
+            bookingStatus,
             clientName,
             package: packageName,
             reference,
@@ -1247,11 +1263,16 @@ document.addEventListener("DOMContentLoaded", () => {
             mobile,
             eventType,
             eventDate,
+            eventDateIso,
             eventTime,
+            coordinationDate,
+            coordinationTime,
+            coordinationLabel,
             guestCount,
             venueOption,
             venue,
-            notes
+            notes,
+            finalReminderStatus
         } = detailSource.dataset;
 
         setBookingDetailValue("bookingDetailsModalLabel", clientName, "Booking Details");
@@ -1262,6 +1283,8 @@ document.addEventListener("DOMContentLoaded", () => {
         setBookingDetailValue("bookingDetailsPackageSummary", packageName);
         setBookingDetailValue("bookingDetailsClientName", clientName);
         setBookingDetailValue("bookingDetailsMobile", mobile);
+        const mobileDigits = String(mobile || "").replace(/[^0-9+]/g, "");
+        setElementHref("bookingDetailsMobileLink", mobileDigits ? `tel:${mobileDigits}` : "#", "#");
         setBookingDetailValue("bookingDetailsEventType", eventType);
         setBookingDetailValue("bookingDetailsEventDate", eventDate);
         setBookingDetailValue("bookingDetailsEventTime", eventTime);
@@ -1269,8 +1292,61 @@ document.addEventListener("DOMContentLoaded", () => {
         setBookingDetailValue("bookingDetailsVenueOption", venueOption);
         setBookingDetailValue("bookingDetailsVenue", venue);
         setBookingDetailValue("bookingDetailsNotes", notes, "No notes provided.");
+        setBookingDetailValue("bookingDetailsReminderStatus", finalReminderStatus, "Auto-sends 1 day before event");
 
         setStatusPill(bookingDetailsStatusElement, statusClass, statusLabel, "pending", "Pending");
+
+        const modalActionsWrap = document.getElementById("bookingDetailsModalActions");
+        const modalFooter = document.getElementById("bookingDetailsFooter");
+        const autoStrip = document.getElementById("bookingDetailsAutoStrip");
+        const coordCard = document.getElementById("bookingDetailsCoordCard");
+        const coordBadge = document.getElementById("bookingDetailsCoordBadge");
+        const coordLabelEl = document.getElementById("bookingDetailsCoordLabel");
+        const rejectBtn = document.getElementById("bookingDetailsRejectBtn");
+        const approveBtn = document.getElementById("bookingDetailsApproveBtn");
+        const normalizedBookingStatus = String(bookingStatus || statusClass || "").trim().toLowerCase();
+        const numericBookingId = Number.parseInt(bookingId || "0", 10);
+
+        if (autoStrip) {
+            autoStrip.hidden = normalizedBookingStatus !== "approved";
+        }
+
+        if (coordCard) {
+            const isApproved = normalizedBookingStatus === "approved" && numericBookingId > 0;
+            coordCard.hidden = !isApproved;
+
+            const hasCoord = Boolean(coordinationDate && coordinationLabel);
+            if (coordBadge) {
+                coordBadge.classList.toggle("bkd-coord-badge--set", hasCoord);
+                coordBadge.classList.toggle("bkd-coord-badge--pending", !hasCoord);
+                coordBadge.textContent = hasCoord ? "Scheduled" : "Not Set";
+            }
+            if (coordLabelEl) {
+                coordLabelEl.textContent = hasCoord
+                    ? coordinationLabel
+                    : "Not scheduled yet — waiting for client to choose an office visit date.";
+                coordLabelEl.classList.toggle("is-muted", !hasCoord);
+            }
+        }
+
+        if (modalActionsWrap && rejectBtn && approveBtn) {
+            const canApproveOrReject = numericBookingId > 0 && normalizedBookingStatus === "pending";
+
+            [rejectBtn, approveBtn].forEach((btn) => {
+                btn.dataset.bookingId = numericBookingId > 0 ? String(numericBookingId) : "";
+                btn.dataset.bookingReference = reference || "this booking";
+                btn.disabled = false;
+            });
+
+            rejectBtn.hidden = !canApproveOrReject;
+            approveBtn.hidden = !canApproveOrReject;
+            modalActionsWrap.hidden = !canApproveOrReject;
+            modalFooter?.classList.toggle("bkd-footer--has-actions", canApproveOrReject);
+        }
+
+        if (typeof window.emariohSyncAdminBookingAddons === "function") {
+            window.emariohSyncAdminBookingAddons(detailSource);
+        }
 
         bookingDetailsModal.show();
     };
@@ -1355,10 +1431,32 @@ document.addEventListener("DOMContentLoaded", () => {
         setBookingDetailValue("clientDetailsEventDate", lastEventDate, "No event date yet");
         setBookingDetailValue("clientDetailsVenue", venue, "No venue submitted");
         setBookingDetailValue(
+            "clientDetailsSince",
+            clientSince ? `Joined ${clientSince}` : "Registered Client",
+            "Registered Client"
+        );
+        setBookingDetailValue("clientDetailsTotalBookings", totalBookings, "0 bookings");
+        setBookingDetailValue(
             "clientDetailsSummary",
             `${clientSince || "Client since not available"} | ${totalBookings || "0 bookings"} | ${lastActivity || "Last activity not available"}`,
             "Client summary not available"
         );
+
+        const avatarEl = document.getElementById("clientDetailsAvatar");
+        if (avatarEl) {
+            const nameParts = String(clientName || "").trim().split(/\s+/).filter(Boolean);
+            const initials = nameParts.length >= 2
+                ? `${nameParts[0][0]}${nameParts[nameParts.length - 1][0]}`
+                : (nameParts[0]?.slice(0, 2) || "CL");
+            avatarEl.textContent = initials.toUpperCase();
+        }
+
+        const altWrap = document.getElementById("clientDetailsAlternateWrap");
+        if (altWrap) {
+            const normalizedAlt = String(alternateContact || "").trim();
+            altWrap.hidden = !normalizedAlt || normalizedAlt.toLowerCase() === "not provided";
+        }
+
         renderClientHistory(history);
         setElementHref("clientDetailsBookingLink", bookingHref, "admin-bookings.php");
         setStatusPill(clientDetailsStatusElement, statusClass, statusLabel, "inactive", "Inactive");

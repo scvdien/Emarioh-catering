@@ -38,6 +38,7 @@ DirectoryIndex public/index.php
     RewriteRule ^admin-settings-account\.php$ public/admin/settings/account.php [L,QSA]
     RewriteRule ^admin-settings-payment\.php$ public/admin/settings/payment.php [L,QSA]
     RewriteRule ^admin-settings-public-page\.php$ public/admin/settings/public-page.php [L,QSA]
+    RewriteRule ^admin-settings-packages\.php$ public/admin/settings/packages.php [L,QSA]
     RewriteRule ^admin-settings-sms\.php$ public/admin/settings/sms.php [L,QSA]
     RewriteRule ^admin-settings\.php$ public/admin/settings/_base.php [L,QSA]
 

@@ -9,6 +9,7 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
 $settingsSectionRoutes = [
     'admin-account' => 'admin-settings-account.php',
     'manage-public-page' => 'admin-settings-public-page.php',
+    'package-management' => 'admin-settings-packages.php',
     'payment-settings' => 'admin-settings-payment.php',
     'sms-templates' => 'admin-settings-sms.php',
 ];
@@ -22,6 +23,11 @@ $settingsSectionMeta = [
         'title' => 'Public Page',
         'eyebrow' => 'Settings',
         'description' => 'Manage the hero image, services, gallery, and contacts.',
+    ],
+    'package-management' => [
+        'title' => 'Packages',
+        'eyebrow' => 'Settings',
+        'description' => 'Customize catering packages, pricing, guest tiers, and menu inclusions.',
     ],
     'payment-settings' => [
         'title' => 'Payment',
@@ -838,9 +844,9 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST'
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Emarioh Catering Services <?= $escape($settingsPageTitle) ?></title>
     <?= emarioh_render_vendor_head_assets(); ?>
-    <link rel="stylesheet" href="assets/css/index.css?v=20260903c">
-    <link rel="stylesheet" href="assets/css/package-admin.css">
-    <link rel="stylesheet" href="assets/css/pages/admin-settings.css?v=20261119b">
+    <link rel="stylesheet" href="assets/css/index.css?v=20261204a">
+    <link rel="stylesheet" href="assets/css/package-admin.css?v=20261204i">
+    <link rel="stylesheet" href="assets/css/pages/admin-settings.css?v=20261204b">
     <link rel="stylesheet" href="assets/css/admin-mobile-notification.css?v=20260710d">
 <body class="admin-dashboard-page admin-settings-page<?= $settingsPageIsDetail ? ' admin-settings-detail-page' : '' ?>" data-auth-guard="admin" data-mobile-settings-view="<?= $settingsPageIsDetail ? 'detail' : 'hub' ?>"<?= $settingsPageIsDetail ? ' data-active-settings-section="' . $escape($settingsPageSection) . '"' : '' ?>>
     <div class="dashboard-shell container-fluid">
@@ -853,7 +859,7 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST'
                         </span>
                         <div class="sidebar-brand__copy">
                             <span class="sidebar-brand__name">Emarioh</span>
-                            <span class="sidebar-brand__sub">Catering Services</span>
+                            <span class="sidebar-brand__sub">Admin Portal</span>
                         </div>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
@@ -862,13 +868,13 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST'
                 <div class="offcanvas-body p-0">
                     <div class="sidebar-inner d-flex flex-column h-100">
                         <div class="sidebar-brand">
-                            <a href="index.php" class="sidebar-brand__link text-decoration-none" id="dashboardSidebarLabel" aria-label="Emarioh Catering Services Admin Dashboard">
+                            <a href="index.php" class="sidebar-brand__link text-decoration-none" id="dashboardSidebarLabel" aria-label="Emarioh Catering Services Admin Portal">
                                 <span class="sidebar-brand__frame">
                                     <img src="assets/images/logo.jpg" alt="Emarioh Catering Services" class="sidebar-brand__logo">
                                 </span>
                                 <span class="sidebar-brand__copy">
                                     <span class="sidebar-brand__name">Emarioh</span>
-                                    <span class="sidebar-brand__sub">Catering Services</span>
+                                    <span class="sidebar-brand__sub">Admin Portal</span>
                                 </span>
                             </a>
                         </div>
@@ -914,7 +920,9 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST'
                             <p class="settings-mobile-topbar__text d-xl-none"><?= $escape($settingsPageDescription) ?></p>
                         </div>
                     </div>
-                    <?= emarioh_render_admin_mobile_notification_button($db) ?>
+                    <?php if ($settingsPageSection !== 'package-management'): ?>
+                        <?= emarioh_render_admin_mobile_notification_button($db) ?>
+                    <?php endif; ?>
 </header>
 
                 <main class="dashboard-content settings-dashboard-content">
@@ -939,6 +947,7 @@ require __DIR__ . '/_profile-hub.php';
     <nav class="settings-tabs settings-filter-bar" aria-label="Settings quick filters">
         <button class="settings-tab<?= ($settingsPageSection === '' || $settingsPageSection === 'admin-account') ? ' is-active' : '' ?>" type="button" data-settings-filter="admin-account"><i class="bi bi-person-gear"></i><span>Admin Account</span></button>
         <button class="settings-tab<?= $settingsPageSection === 'manage-public-page' ? ' is-active' : '' ?>" type="button" data-settings-filter="manage-public-page"><i class="bi bi-window-stack"></i><span>Manage Public Page</span></button>
+        <button class="settings-tab<?= $settingsPageSection === 'package-management' ? ' is-active' : '' ?>" type="button" data-settings-filter="package-management"><i class="bi bi-journal-richtext"></i><span>Packages</span></button>
         <button class="settings-tab<?= $settingsPageSection === 'payment-settings' ? ' is-active' : '' ?>" type="button" data-settings-filter="payment-settings"><i class="bi bi-credit-card-2-front"></i><span>Payment</span></button>
         <button class="settings-tab<?= $settingsPageSection === 'sms-templates' ? ' is-active' : '' ?>" type="button" data-settings-filter="sms-templates"><i class="bi bi-chat-left-dots"></i><span>SMS Templates</span></button>
     </nav>
@@ -1243,7 +1252,7 @@ require __DIR__ . '/_profile-hub.php';
                                         name="gallery_caption"
                                         value="<?= $escape((string) ($galleryForm['caption'] ?? '')) ?>"
                                         maxlength="150"
-                                        placeholder="Example: Elegant wedding setup"
+                                        placeholder="Example: Chicken Cordon Bleu or Elegant wedding setup"
                                     >
                                 </label>
                                 </div>
@@ -1377,6 +1386,74 @@ require __DIR__ . '/_profile-hub.php';
                 </div>
             </div>
         </section>
+
+        <section class="settings-section" id="package-management" data-settings-section="package-management"<?= $settingsSectionHiddenAttr('package-management') ?>>
+            <div class="pkg-admin-shell">
+                <div class="pkg-admin-toolbar">
+                    <div class="pkg-filter-chips" id="packageFilterChips" role="group" aria-label="Filter packages">
+                        <button class="pkg-filter-chip is-active" type="button" data-package-filter="all" aria-pressed="true">
+                            <span>All</span>
+                            <span class="pkg-filter-chip__count" id="pkgFilterCountAll">0</span>
+                        </button>
+                        <button class="pkg-filter-chip" type="button" data-package-filter="per-head" aria-pressed="false">
+                            <span>Per-Head</span>
+                            <span class="pkg-filter-chip__count" id="pkgFilterCountPerHead">0</span>
+                        </button>
+                        <button class="pkg-filter-chip" type="button" data-package-filter="celebration" aria-pressed="false">
+                            <span>Celebration</span>
+                            <span class="pkg-filter-chip__count" id="pkgFilterCountCelebration">0</span>
+                        </button>
+                        <button class="pkg-filter-chip" type="button" data-package-filter="inactive" aria-pressed="false">
+                            <span>Hidden</span>
+                            <span class="pkg-filter-chip__count" id="pkgFilterCountHidden">0</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pkg-feedback-banner" id="packageCatalogFeedback" role="status" aria-live="polite" hidden></div>
+
+                <div class="pkg-group-section" id="perHeadPackagesGroup">
+                    <div class="pkg-group-header">
+                        <div>
+                            <h3 class="pkg-group-title">Per-Head Packages</h3>
+                            <p class="pkg-group-subtitle">Buffet packages billed per guest with a minimum headcount.</p>
+                        </div>
+                        <div class="pkg-group-header__right">
+                            <span class="pkg-group-count" id="perHeadGroupCount">0 packages</span>
+                            <button class="action-btn action-btn--soft pkg-group-add-btn" type="button" data-add-package-group="per-head">
+                                <i class="bi bi-plus-lg"></i>
+                                <span>Add Per-Head</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="pkg-card-grid pkg-card-grid--per-head" id="perHeadPackagesAdminGrid"></div>
+                </div>
+
+                <div class="pkg-group-section" id="celebrationPackagesGroup">
+                    <div class="pkg-group-header">
+                        <div>
+                            <h3 class="pkg-group-title">Celebration Packages</h3>
+                            <p class="pkg-group-subtitle">Fixed-pax packages with full event setup, styling, and tiered pricing.</p>
+                        </div>
+                        <div class="pkg-group-header__right">
+                            <span class="pkg-group-count" id="celebrationGroupCount">0 packages</span>
+                            <button class="action-btn action-btn--soft pkg-group-add-btn" type="button" data-add-package-group="celebration">
+                                <i class="bi bi-plus-lg"></i>
+                                <span>Add Celebration</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="pkg-card-grid pkg-card-grid--celebration" id="celebrationPackagesAdminGrid"></div>
+                </div>
+
+                <div class="pkg-empty-state" id="packageEmptyState" hidden>
+                    <span class="pkg-empty-state__icon" aria-hidden="true"><i class="bi bi-journal-x"></i></span>
+                    <h3>No matching packages</h3>
+                    <p>Try a different filter, or add a new catering package.</p>
+                    <button class="action-btn action-btn--ghost" type="button" id="packageResetFiltersButton">Show all packages</button>
+                </div>
+            </div>
+        </section>
         <section class="settings-section" id="content-management" data-settings-section="content-management"<?= $settingsSectionHiddenAttr('content-management') ?>>
             <div class="settings-section__intro">
                 <div>
@@ -1456,162 +1533,6 @@ require __DIR__ . '/_profile-hub.php';
                 </article>
             </div>
         </section>
-<section class="settings-section" id="package-management" data-settings-section="package-management"<?= $settingsSectionHiddenAttr('package-management') ?>>
-                            <div class="settings-section__intro">
-                                <div>
-                                    <p class="settings-section__eyebrow">Package Catalog</p>
-                                    <h2>Packages</h2>
-                                    <p>Manage the package offers shown on the public page and inside the client booking form without leaving Settings.</p>
-                                </div>
-</div>
-
-                            <section class="summary-grid summary-grid--packages">
-                                <article class="summary-card">
-                                    <span class="summary-card__icon"><i class="bi bi-journal-richtext"></i></span>
-                                    <div class="summary-card__body">
-                                        <p class="summary-card__label">Total Packages</p>
-                                        <p class="summary-card__value" id="packageSummaryTotal">0</p>
-                                    </div>
-                                </article>
-                                <article class="summary-card">
-                                    <span class="summary-card__icon"><i class="bi bi-patch-check"></i></span>
-                                    <div class="summary-card__body">
-                                        <p class="summary-card__label">Active</p>
-                                        <p class="summary-card__value" id="packageSummaryActive">0</p>
-                                    </div>
-                                </article>
-                                <article class="summary-card">
-                                    <span class="summary-card__icon"><i class="bi bi-hourglass-split"></i></span>
-                                    <div class="summary-card__body">
-                                        <p class="summary-card__label">Review</p>
-                                        <p class="summary-card__value" id="packageSummaryReview">0</p>
-                                    </div>
-                                </article>
-                                <article class="summary-card">
-                                    <span class="summary-card__icon"><i class="bi bi-pause-circle"></i></span>
-                                    <div class="summary-card__body">
-                                        <p class="summary-card__label">Inactive</p>
-                                        <p class="summary-card__value" id="packageSummaryInactive">0</p>
-                                    </div>
-                                </article>
-                            </section>
-
-                            <section class="package-admin-layout">
-                                <section class="surface-card package-form-card">
-                                    <div class="panel-heading">
-                                        <div>
-                                            <p class="panel-heading__eyebrow">Package Manager</p>
-                                            <h2 id="packageFormHeading">Add Package</h2>
-                                        </div>
-                                    </div>
-
-                                    <form id="packageManagerForm" class="package-form" autocomplete="off">
-                                        <input type="hidden" id="packageId">
-
-                                        <div class="package-form-grid">
-                                            <div class="package-form-field package-form-field--full">
-                                                <label for="packageName" class="form-label">Package Name</label>
-                                                <input id="packageName" class="form-control" type="text" placeholder="Example: Wedding Classic Package" required>
-                                            </div>
-
-                                            <div class="package-form-field">
-                                                <label for="packageGroup" class="form-label">Offer Group</label>
-                                                <select id="packageGroup" class="form-select" required>
-                                                    <option value="per-head">Per-Head Packages</option>
-                                                    <option value="celebration">Celebration Packages</option>
-                                                </select>
-                                            </div>
-
-                                            <div class="package-form-field">
-                                                <label for="packageStatus" class="form-label">Status</label>
-                                                <select id="packageStatus" class="form-select" required>
-                                                    <option value="active">Active</option>
-                                                    <option value="review">Review</option>
-                                                    <option value="inactive">Inactive</option>
-                                                </select>
-                                            </div>
-
-                                            <div class="package-form-field">
-                                                <label for="packageCategory" class="form-label">Category</label>
-                                                <input id="packageCategory" class="form-control" type="text" placeholder="Wedding, Corporate, Outdoor" required>
-                                            </div>
-
-                                            <div class="package-form-field">
-                                                <label for="packageGuests" class="form-label">Guest Label</label>
-                                                <input id="packageGuests" class="form-control" type="text" placeholder="150 pax or 50 pax minimum" required>
-                                            </div>
-
-                                            <div class="package-form-field">
-                                                <label for="packageRate" class="form-label">Rate Label</label>
-                                                <input id="packageRate" class="form-control" type="text" placeholder="PHP 85,000 or PHP 350 / head" required>
-                                            </div>
-
-                                            <div class="package-form-field package-form-field--full">
-                                                <label for="packageDescription" class="form-label">Short Description</label>
-                                                <textarea id="packageDescription" class="form-control" rows="3" placeholder="Short client-facing description of the package." required></textarea>
-                                            </div>
-
-                                            <div class="package-form-field package-form-field--full">
-                                                <label for="packageTags" class="form-label">Tags</label>
-                                                <input id="packageTags" class="form-control" type="text" placeholder="Comma-separated tags like Styled buffet, Wedding-ready">
-                                            </div>
-
-                                            <div class="package-form-field package-form-field--full">
-                                                <label for="packageInclusions" class="form-label">Inclusions</label>
-                                                <textarea id="packageInclusions" class="form-control" rows="6" placeholder="One inclusion per line." required></textarea>
-                                            </div>
-                                        </div>
-
-                                        <div class="package-form-actions">
-                                            <button class="action-btn action-btn--primary" type="submit" id="packageSaveButton">Save package</button>
-                                        </div>
-
-                                        <p class="package-form-feedback" id="packageFormFeedback" aria-live="polite"></p>
-                                    </form>
-                                </section>
-
-                                <section class="surface-card surface-card--booking-queue">
-                                    <div class="panel-heading">
-                                        <div>
-                                            <p class="panel-heading__eyebrow">Published Offers</p>
-                                            <h2>Package List</h2>
-                                        </div>
-                                    </div>
-
-                                    <div class="admin-toolbar">
-                                        <label class="admin-search package-search" for="packageSearchInput">
-                                            <span class="admin-search__icon"><i class="bi bi-search"></i></span>
-                                            <input id="packageSearchInput" class="admin-search__input" type="search" placeholder="Search package name, category, rate, or tag">
-                                        </label>
-                                    </div>
-
-                                    <div class="booking-filters booking-filters--compact" id="packageStatusFilters" aria-label="Package filters">
-                                        <button class="booking-filter-chip is-active" type="button" data-package-filter="all" aria-pressed="true">All</button>
-                                        <button class="booking-filter-chip" type="button" data-package-filter="active" aria-pressed="false">Active</button>
-                                        <button class="booking-filter-chip" type="button" data-package-filter="review" aria-pressed="false">Review</button>
-                                        <button class="booking-filter-chip" type="button" data-package-filter="inactive" aria-pressed="false">Inactive</button>
-                                    </div>
-
-                                    <div class="table-responsive dashboard-table-wrap">
-                                        <table class="admin-table admin-table--packages">
-                                            <thead>
-                                                <tr>
-                                                    <th>Package</th>
-                                                    <th>Group / Category</th>
-                                                    <th>Guests</th>
-                                                    <th>Rate</th>
-                                                    <th>Status</th>
-                                                    <th>Actions</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody id="packageTableBody"></tbody>
-                                        </table>
-                                    </div>
-
-                                    <p class="booking-filter-empty" id="packageEmptyState" hidden>No packages found.</p>
-                                </section>
-                            </section>
-                        </section>
 
                                 <section class="settings-section" id="gallery-management" data-settings-section="gallery-management"<?= $settingsSectionHiddenAttr('gallery-management') ?>>
             <div class="settings-section__intro">
@@ -2086,6 +2007,121 @@ require __DIR__ . '/_profile-hub.php';
         </div>
     </div>
 
+    <div class="modal fade booking-modal pkg-editor-modal" id="packageEditorModal" tabindex="-1" aria-labelledby="packageModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <form id="packageManagerForm" class="modal-content booking-modal__content pkg-modal-form" autocomplete="off" novalidate>
+                <div class="modal-header booking-modal__header">
+                    <div>
+                        <span class="pkg-modal-type-badge" id="packageModalTypeBadge" hidden>Per-Head Package</span>
+                        <h2 class="booking-modal__title" id="packageModalTitle">Add Package</h2>
+                        <p class="gallery-delete-modal__subtitle" id="packageModalSubtitle">Changes automatically reflect on the Public Page and Client Booking form.</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body booking-modal__body">
+                    <input type="hidden" id="packageId">
+
+                    <div class="pkg-modal-section" id="packageTypeSwitchSection">
+                        <span class="pkg-modal-label">Package Type</span>
+                        <div class="pkg-type-switch" role="radiogroup" aria-label="Package type">
+                            <label class="pkg-type-option is-selected" data-pkg-group-option="per-head">
+                                <input type="radio" name="packageGroup" value="per-head" checked>
+                                <span class="pkg-type-option__icon"><i class="bi bi-person-check"></i></span>
+                                <span class="pkg-type-option__copy">
+                                    <strong>Per-Head Package</strong>
+                                    <span>Rate per guest (e.g. PHP 500/HEAD)</span>
+                                </span>
+                            </label>
+                            <label class="pkg-type-option" data-pkg-group-option="celebration">
+                                <input type="radio" name="packageGroup" value="celebration">
+                                <span class="pkg-type-option__icon"><i class="bi bi-stars"></i></span>
+                                <span class="pkg-type-option__copy">
+                                    <strong>Celebration Package</strong>
+                                    <span>Fixed pax tiers (e.g. 50pax, 100pax, 150pax)</span>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <label class="pkg-modal-field">
+                        <span class="pkg-modal-label">Package Name <span class="pkg-required">*</span></span>
+                        <input id="packageName" class="settings-input" type="text" placeholder="Example: All Occasions 500 / Head" required>
+                    </label>
+
+                    <div class="pkg-pricing-box" id="perHeadPricingFields">
+                        <div class="pkg-pricing-box__head">
+                            <span>Per-Head Pricing</span>
+                        </div>
+                        <div class="pkg-modal-grid pkg-modal-grid--equal">
+                            <label class="pkg-modal-field">
+                                <span class="pkg-modal-label">Rate per Head <span class="pkg-required">*</span></span>
+                                <input id="packageRate" class="settings-input" type="text" placeholder="PHP 500/HEAD">
+                            </label>
+                            <label class="pkg-modal-field">
+                                <span class="pkg-modal-label">Minimum Guests <span class="pkg-required">*</span></span>
+                                <input id="packageGuests" class="settings-input" type="text" placeholder="Minimum of 50 persons">
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="pkg-pricing-box" id="celebrationPricingFields" hidden>
+                        <div class="pkg-pricing-box__head">
+                            <div>
+                                <span>Guest Tiers &amp; Package Prices</span>
+                                <p>Add each fixed guest count and its total package price.</p>
+                            </div>
+                            <button class="action-btn action-btn--soft pkg-add-tier-btn" type="button" id="addPackageTierBtn">
+                                <i class="bi bi-plus-lg"></i>
+                                <span>Add Tier</span>
+                            </button>
+                        </div>
+                        <div class="pkg-tier-rows" id="packageTierRows"></div>
+                    </div>
+
+                    <div class="pkg-modal-field">
+                        <div class="pkg-modal-label-row">
+                            <label class="pkg-modal-label" for="packageInclusions">Menu &amp; Inclusions <span class="pkg-required">*</span></label>
+                            <span class="pkg-inclusion-counter" id="packageInclusionCount">0 items</span>
+                        </div>
+                        <textarea id="packageInclusions" class="settings-textarea pkg-inclusions-textarea" rows="7" placeholder="Type one menu item or inclusion per line.&#10;Example:&#10;Steamed Rice&#10;Two Main Course (Chicken &amp; Pork)&#10;One Dessert"></textarea>
+                        <span class="settings-field__hint">One item per line. These appear as bullet points on the Public Page and Booking form.</span>
+                    </div>
+
+                    <p class="pkg-modal-feedback" id="packageModalFeedback" role="alert" aria-live="polite" hidden></p>
+                </div>
+                <div class="modal-footer booking-modal__footer">
+                    <button class="action-btn action-btn--ghost" type="button" data-bs-dismiss="modal">Cancel</button>
+                    <button class="action-btn action-btn--primary" type="submit" id="packageSaveButton">
+                        <i class="bi bi-check2-circle"></i>
+                        <span>Save Package</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade booking-modal gallery-delete-modal" id="packageDeleteModal" tabindex="-1" aria-labelledby="packageDeleteModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content booking-modal__content">
+                <div class="modal-header booking-modal__header">
+                    <div>
+                        <h2 class="booking-modal__title" id="packageDeleteModalLabel">Delete Package</h2>
+                        <p class="gallery-delete-modal__subtitle" id="packageDeleteModalText">Remove this package from the catalog?</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body booking-modal__body">
+                    <div class="service-confirm-summary" id="packageDeleteModalSummary"></div>
+                    <p class="pkg-delete-note">If this package already has past or active client bookings, it will be safely marked as <strong>Hidden (Inactive)</strong> instead of permanently deleted.</p>
+                </div>
+                <div class="modal-footer booking-modal__footer">
+                    <button class="action-btn action-btn--ghost" type="button" data-bs-dismiss="modal">Cancel</button>
+                    <button class="action-btn action-btn--danger" type="button" id="packageDeleteConfirmButton">Yes, Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <?php if ($smsTemplatesNoticeMessage !== ''): ?>
         <script>
             window.location.hash = "#sms-templates";
@@ -2114,9 +2150,9 @@ require __DIR__ . '/_profile-hub.php';
     <?= emarioh_render_vendor_runtime_assets(true); ?>
     <script src="assets/js/auth-api.js"></script>
     <script src="assets/js/logout-confirmation.js?v=20260706c"></script>
-    <script src="assets/js/package-catalog.js?v=20260413a"></script>
+    <script src="assets/js/package-catalog.js?v=20261204c"></script>
     <script src="assets/js/pages/index.js?v=20260417c"></script>
-    <script src="assets/js/pages/admin-packages.js"></script>
+    <script src="assets/js/pages/admin-packages.js?v=20261204g"></script>
     <script src="assets/js/pages/admin-settings.js?v=<?= time(); ?>"></script>
 </body>
 </html>

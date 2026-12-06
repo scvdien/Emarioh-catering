@@ -7,6 +7,9 @@ $db = emarioh_db();
 $currentUser = emarioh_require_page_role('client');
 $clientProfile = emarioh_find_client_profile($db, (int) $currentUser['id']);
 $bookedEventDates = emarioh_fetch_booked_event_dates($db);
+$minBookingPrepDays = emarioh_booking_min_prep_days();
+$minBookingLeadDays = emarioh_booking_min_lead_days();
+$minBookingEventDate = emarioh_booking_minimum_event_date()->format('Y-m-d');
 $pendingReviewBooking = emarioh_find_client_active_upcoming_booking($db, (int) $currentUser['id']);
 $bookingReviewLocked = $pendingReviewBooking !== null;
 $pendingReviewReference = $bookingReviewLocked
@@ -30,6 +33,7 @@ $packageCatalogJson = json_encode(
     emarioh_fetch_service_package_catalog($db),
     JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
 ) ?: '[]';
+$bookingAddonCatalog = emarioh_booking_addon_catalog();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -152,13 +156,99 @@ $packageCatalogJson = json_encode(
                         <?php else: ?>
                         <form class="booking-form booking-form--details" id="bookingFormShell" action="#" novalidate>
                             <section class="surface-card booking-unified-card">
-                                <!-- Section 01: Schedule & Venue -->
+                                <!-- Section 01: Choose Package -->
                                 <div class="booking-step-group">
                                     <div class="booking-step-header">
                                         <span class="booking-step-badge">01</span>
                                         <div>
+                                            <h2 class="booking-step-title">Choose Package</h2>
+                                            <p class="booking-step-subtitle">Select your catering category, preferred package rate, and menu choices.</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="booking-form-grid booking-form-grid--package-picker">
+                                        <div class="booking-field">
+                                            <label for="packageCategory" class="form-label">Package Category</label>
+                                            <select id="packageCategory" class="form-select" name="packageCategory" required>
+                                                <option value="" disabled selected>Select package category</option>
+                                                <option value="per-head">Per-Head Packages</option>
+                                                <option value="celebration">Celebration Packages</option>
+                                            </select>
+                                        </div>
+                                        <div class="booking-field">
+                                            <label for="packageOption" class="form-label">Package Option</label>
+                                            <select id="packageOption" class="form-select" name="packageType" required disabled>
+                                                <option value="" disabled selected>Select package option</option>
+                                            </select>
+                                            <p class="booking-field__hint" id="packageOptionHint">Select a package category first to view available packages.</p>
+                                        </div>
+                                    </div>
+
+                                    <!-- Interactive Dish Selector -->
+                                    <div class="booking-dish-selector-card mt-3 p-3 rounded-3" id="bookingDishSelectorCard" hidden>
+                                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 pb-2 border-bottom">
+                                            <div>
+                                                <h3 class="fs-6 fw-bold mb-0 text-dark">
+                                                    <i class="bi bi-egg-fried text-primary me-1"></i> Select Your Menu / Dish Choices
+                                                </h3>
+                                                <p class="small text-secondary mb-0">Choose your preferred recipes for this package.</p>
+                                            </div>
+                                            <span class="badge bg-white text-secondary border small" id="dishSelectionCountBadge">5 Choices</span>
+                                        </div>
+                                        <div class="booking-dish-grid row g-3" id="bookingDishGrid">
+                                            <!-- Dynamically populated by client-bookings-page.js -->
+                                        </div>
+                                    </div>
+
+                                    <!-- Optional Event Add-ons Inquiry -->
+                                    <div class="booking-addons-card mt-3" id="bookingAddonsSection">
+                                        <div class="booking-addons-card__head">
+                                            <div>
+                                                <h3 class="booking-addons-card__title">
+                                                    <i class="bi bi-stars" aria-hidden="true"></i>
+                                                    <span>Event Add-ons <span class="booking-addons-card__optional">(Optional)</span></span>
+                                                </h3>
+                                                <p class="booking-addons-card__subtitle">Check any add-ons you are interested in. Final pricing and details will be confirmed during your office visit.</p>
+                                            </div>
+                                            <span class="booking-addons-card__badge" id="bookingAddonsCountBadge">0 Selected</span>
+                                        </div>
+                                        <div class="booking-addons-grid" role="group" aria-label="Optional event add-ons">
+                                            <?php foreach ($bookingAddonCatalog as $addonItem): ?>
+                                                <label class="booking-addon-option">
+                                                    <input
+                                                        class="booking-addon-option__input"
+                                                        type="checkbox"
+                                                        name="requestedAddons[]"
+                                                        value="<?= $escape($addonItem['key']) ?>"
+                                                        data-addon-label="<?= $escape($addonItem['name']) ?>"
+                                                    >
+                                                    <span class="booking-addon-option__card">
+                                                        <span class="booking-addon-option__icon" aria-hidden="true">
+                                                            <i class="bi <?= $escape($addonItem['icon']) ?>"></i>
+                                                        </span>
+                                                        <span class="booking-addon-option__copy">
+                                                            <strong><?= $escape($addonItem['name']) ?></strong>
+                                                            <span><?= $escape($addonItem['hint']) ?></span>
+                                                        </span>
+                                                        <span class="booking-addon-option__check" aria-hidden="true">
+                                                            <i class="bi bi-check-lg"></i>
+                                                        </span>
+                                                    </span>
+                                                </label>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="booking-step-divider"></div>
+
+                                <!-- Section 02: Schedule & Venue -->
+                                <div class="booking-step-group">
+                                    <div class="booking-step-header">
+                                        <span class="booking-step-badge">02</span>
+                                        <div>
                                             <h2 class="booking-step-title">Schedule &amp; Venue</h2>
-                                            <p class="booking-step-subtitle">Choose your event date, start time, estimated guests, and location.</p>
+                                            <p class="booking-step-subtitle" id="scheduleStepSubtitle">Choose your event type, date, start time, estimated guests, and location.</p>
                                         </div>
                                     </div>
 
@@ -185,7 +275,7 @@ $packageCatalogJson = json_encode(
                                         </div>
                                         <div class="booking-field">
                                             <label for="eventDate" class="form-label">Event Date</label>
-                                            <div class="booking-date-picker" id="eventDatePicker" data-booked-dates="<?= $escape(implode(',', $bookedEventDates)) ?>">
+                                            <div class="booking-date-picker" id="eventDatePicker" data-min-date="<?= $escape($minBookingEventDate) ?>" data-min-lead-days="<?= (int) $minBookingLeadDays ?>" data-prep-days="<?= (int) $minBookingPrepDays ?>" data-booked-dates="<?= $escape(implode(',', $bookedEventDates)) ?>">
                                                 <input id="eventDate" name="eventDate" type="hidden">
                                                 <button class="booking-date-picker__trigger" id="eventDateTrigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="eventDateCalendar">
                                                     <span class="booking-date-picker__value" id="eventDateValue">Select date</span>
@@ -213,12 +303,13 @@ $packageCatalogJson = json_encode(
                                                     <div class="booking-date-picker__grid" id="eventDateGrid" role="grid" aria-labelledby="eventDateMonthLabel"></div>
                                                 </div>
                                             </div>
+                                            <p class="booking-field__hint" id="eventDateHint">Requires <?= (int) $minBookingPrepDays ?> full days of preparation before the event.</p>
                                         </div>
-                                        <div class="booking-field">
+                                        <div class="booking-field" id="startTimeField">
                                             <label for="eventTime" class="form-label">Start Time</label>
                                             <input id="eventTime" class="form-control" type="time" required>
                                         </div>
-                                        <div class="booking-field">
+                                        <div class="booking-field" id="guestCountField">
                                             <label for="guestCount" class="form-label">Estimated Guest Count</label>
                                             <input id="guestCount" class="form-control" type="number" placeholder="Example: 50" min="50" step="1" required>
                                             <p class="booking-field__hint" id="guestCountHint">Minimum of 50 guests required.</p>
@@ -246,51 +337,6 @@ $packageCatalogJson = json_encode(
                                                 <strong>Emarioh venue selected</strong>
                                                 <p>The in-house venue request will be checked for availability during review.</p>
                                             </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="booking-step-divider"></div>
-
-                                <!-- Section 02: Choose Package -->
-                                <div class="booking-step-group">
-                                    <div class="booking-step-header">
-                                        <span class="booking-step-badge">02</span>
-                                        <div>
-                                            <h2 class="booking-step-title">Choose Package</h2>
-                                            <p class="booking-step-subtitle">Select your catering category and preferred package rate.</p>
-                                        </div>
-                                    </div>
-
-                                    <div class="booking-form-grid booking-form-grid--package-picker">
-                                        <div class="booking-field">
-                                            <label for="packageCategory" class="form-label">Package Category</label>
-                                            <select id="packageCategory" class="form-select" name="packageCategory">
-                                                <option value="per-head" selected>Per-Head Packages</option>
-                                                <option value="celebration">Celebration Packages</option>
-                                            </select>
-                                        </div>
-                                        <div class="booking-field">
-                                            <label for="packageOption" class="form-label">Package Option</label>
-                                            <select id="packageOption" class="form-select" name="packageType">
-                                                <option value="" disabled selected>-- Select a Package Option --</option>
-                                            </select>
-                                        </div>
-                                    </div>
-
-                                    <!-- Interactive Dish Selector -->
-                                    <div class="booking-dish-selector-card mt-3 p-3 rounded-3" id="bookingDishSelectorCard" hidden>
-                                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 pb-2 border-bottom">
-                                            <div>
-                                                <h3 class="fs-6 fw-bold mb-0 text-dark">
-                                                    <i class="bi bi-egg-fried text-primary me-1"></i> Select Your Menu / Dish Choices
-                                                </h3>
-                                                <p class="small text-secondary mb-0">Choose your preferred recipes for this package.</p>
-                                            </div>
-                                            <span class="badge bg-white text-secondary border small" id="dishSelectionCountBadge">5 Choices</span>
-                                        </div>
-                                        <div class="booking-dish-grid row g-3" id="bookingDishGrid">
-                                            <!-- Dynamically populated by client-bookings-page.js -->
                                         </div>
                                     </div>
                                 </div>
@@ -371,11 +417,11 @@ $packageCatalogJson = json_encode(
                     <div class="booking-step-list">
                         <article class="booking-step-item">
                             <span class="booking-step-item__number">1</span>
-                            <div class="booking-step-item__body"><h3>Enter event details</h3><p>Share your date, venue choice, guest estimate, and core event information.</p></div>
+                            <div class="booking-step-item__body"><h3>Choose service and package</h3><p>Select Per-Head or Celebration, pick your package rate, and choose your preferred menu dishes.</p></div>
                         </article>
                         <article class="booking-step-item">
                             <span class="booking-step-item__number">2</span>
-                            <div class="booking-step-item__body"><h3>Choose service and package</h3><p>Select from the same public-page offers and pick the package that fits your event size.</p></div>
+                            <div class="booking-step-item__body"><h3>Enter event details</h3><p>Share your event type, date, start time, venue choice, and guest count if applicable.</p></div>
                         </article>
                         <article class="booking-step-item">
                             <span class="booking-step-item__number">3</span>
@@ -484,6 +530,17 @@ $packageCatalogJson = json_encode(
                             <span id="modalPreviewDownPaymentInfo"><i class="bi bi-shield-check text-success me-1"></i> QRPh down payment available</span>
                             <span id="modalPreviewTotalEstimate" class="fw-bold text-dark"></span>
                         </div>
+                    </div>
+
+                    <!-- Optional Requested Add-ons Preview -->
+                    <div class="booking-modal-addons-section mb-3" id="modalPreviewAddonsSection" hidden>
+                        <div class="d-flex align-items-center justify-content-between mb-2 pb-1 border-bottom">
+                            <h4 class="fs-6 fw-bold mb-0 text-dark">
+                                <i class="bi bi-stars text-warning me-1"></i> Requested Add-ons
+                            </h4>
+                            <span class="badge bg-warning-subtle text-warning-emphasis border small">Price TBD at office visit</span>
+                        </div>
+                        <div class="booking-modal-addons-chips" id="modalPreviewAddonsList"></div>
                     </div>
 
                     <!-- Menu & Dishes List -->

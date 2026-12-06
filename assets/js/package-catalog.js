@@ -1,5 +1,5 @@
 (function initializePackageCatalog(global) {
-    const STORAGE_KEY = "emariohPackageCatalog.v1";
+    const STORAGE_KEY = "emariohPackageCatalog.v2";
     const PACKAGE_CHANGE_EVENT = "emarioh:packages-changed";
     const PACKAGE_SELECTION_SEPARATOR = "::";
     let hasHydratedFromServer = false;
@@ -33,41 +33,17 @@
         {
             id: "silver-buffet-package",
             group: "per-head",
-            name: "All Occasions 350 / Head",
-            category: "Per-Head",
-            guestLabel: "Minimum of 50 persons",
-            rateLabel: "PHP 350/HEAD",
-            status: "active",
-            description: "Emarioh Rate for All Occasions",
-            tags: ["Min. 50 persons", "All occasions"],
-            inclusions: ["Rice", "Chicken", "Pork", "Noodles/Pasta (Choose 1)", "Vegetables/Salad (Choose 1)", "Beverage"]
-        },
-        {
-            id: "gold-buffet-package",
-            group: "per-head",
-            name: "All Occasions 400 / Head",
-            category: "Per-Head",
-            guestLabel: "Minimum of 50 persons",
-            rateLabel: "PHP 400/HEAD",
-            status: "active",
-            description: "Emarioh Rate for All Occasions",
-            tags: ["Min. 50 persons", "Fish included"],
-            inclusions: ["Rice", "Chicken", "Pork", "Fish", "Vegetables/Salad (Choose 1)", "Beverage"]
-        },
-        {
-            id: "premium-buffet-package",
-            group: "per-head",
             name: "All Occasions 500 / Head",
             category: "Per-Head",
             guestLabel: "Minimum of 50 persons",
             rateLabel: "PHP 500/HEAD",
             status: "active",
             description: "Emarioh Rate for All Occasions",
-            tags: ["Min. 50 persons", "Dessert included"],
-            inclusions: ["Rice", "Soup", "Chicken", "Pork", "Fish", "Vegetables/Salad (Choose 1)", "Beverage", "Dessert"]
+            tags: ["Min. 50 persons", "All occasions"],
+            inclusions: ["Rice", "Chicken", "Pork", "Noodles/Pasta (Choose 1)", "Vegetable/Salad (Choose 1)", "Beverage"]
         },
         {
-            id: "signature-buffet-package",
+            id: "gold-buffet-package",
             group: "per-head",
             name: "All Occasions 600 / Head",
             category: "Per-Head",
@@ -75,8 +51,32 @@
             rateLabel: "PHP 600/HEAD",
             status: "active",
             description: "Emarioh Rate for All Occasions",
+            tags: ["Min. 50 persons", "Fish included"],
+            inclusions: ["Rice", "Chicken", "Pork", "Fish", "Vegetable/Salad (Choose 1)", "Beverage"]
+        },
+        {
+            id: "premium-buffet-package",
+            group: "per-head",
+            name: "All Occasions 700 / Head",
+            category: "Per-Head",
+            guestLabel: "Minimum of 50 persons",
+            rateLabel: "PHP 700/HEAD",
+            status: "active",
+            description: "Emarioh Rate for All Occasions",
+            tags: ["Min. 50 persons", "Dessert included"],
+            inclusions: ["Rice", "Soup", "Chicken", "Pork", "Fish", "Vegetable/Salad (Choose 1)", "Beverage", "Dessert"]
+        },
+        {
+            id: "signature-buffet-package",
+            group: "per-head",
+            name: "All Occasions 1,000 / Head",
+            category: "Per-Head",
+            guestLabel: "Minimum of 50 persons",
+            rateLabel: "PHP 1,000/HEAD",
+            status: "active",
+            description: "Emarioh Rate for All Occasions",
             tags: ["Min. 50 persons", "Premium buffet"],
-            inclusions: ["Rice", "Soup", "Chicken", "Pork", "Fish", "Noodles/Pasta (Choose 1)", "Vegetables/Salad (Choose 1)", "2 Kinds of Beverage", "Dessert"]
+            inclusions: ["Rice", "Soup", "Chicken", "Pork", "Fish", "Beef", "Noodles/Pasta (Choose 1)", "Vegetable/Salad (Choose 1)", "Two kinds of Beverage (Unlimited)", "Dessert"]
         },
         {
             id: "wedding-birthday-package",
@@ -115,42 +115,37 @@
         }
     ];
     const LEGACY_DEFAULT_PACKAGE_MAP = {
-        "silver-buffet-package": {
-            name: "Silver Buffet Package",
-            rateLabel: "PHP 350 / head"
-        },
-        "gold-buffet-package": {
-            name: "Gold Buffet Package",
-            rateLabel: "PHP 400 / head"
-        },
-        "premium-buffet-package": {
-            name: "Premium Buffet Package",
-            rateLabel: "PHP 500 / head"
-        },
-        "signature-buffet-package": {
-            name: "Signature Buffet Package",
-            rateLabel: "PHP 600 / head"
-        },
-        "corporate-lunch-buffet": {
-            name: "Corporate Lunch Buffet",
-            rateLabel: "PHP 32,000"
-        },
-        "wedding-classic-package": {
-            name: "Wedding Classic Package",
-            rateLabel: "PHP 85,000"
-        },
-        "debut-premium-package": {
-            name: "Debut Premium Package",
-            rateLabel: "PHP 96,500"
-        },
-        "birthday-celebration-set": {
-            name: "Birthday Celebration Set",
-            rateLabel: "PHP 41,000"
-        },
-        "garden-reception-package": {
-            name: "Garden Reception Package",
-            rateLabel: "PHP 68,000"
-        }
+        "silver-buffet-package": [
+            { name: "Silver Buffet Package", rateLabel: "PHP 350 / head" },
+            { name: "All Occasions 350 / Head", rateLabel: "PHP 350/HEAD" }
+        ],
+        "gold-buffet-package": [
+            { name: "Gold Buffet Package", rateLabel: "PHP 400 / head" },
+            { name: "All Occasions 400 / Head", rateLabel: "PHP 400/HEAD" }
+        ],
+        "premium-buffet-package": [
+            { name: "Premium Buffet Package", rateLabel: "PHP 500 / head" },
+            { name: "All Occasions 500 / Head", rateLabel: "PHP 500/HEAD" }
+        ],
+        "signature-buffet-package": [
+            { name: "Signature Buffet Package", rateLabel: "PHP 600 / head" },
+            { name: "All Occasions 600 / Head", rateLabel: "PHP 600/HEAD" }
+        ],
+        "corporate-lunch-buffet": [
+            { name: "Corporate Lunch Buffet", rateLabel: "PHP 32,000" }
+        ],
+        "wedding-classic-package": [
+            { name: "Wedding Classic Package", rateLabel: "PHP 85,000" }
+        ],
+        "debut-premium-package": [
+            { name: "Debut Premium Package", rateLabel: "PHP 96,500" }
+        ],
+        "birthday-celebration-set": [
+            { name: "Birthday Celebration Set", rateLabel: "PHP 41,000" }
+        ],
+        "garden-reception-package": [
+            { name: "Garden Reception Package", rateLabel: "PHP 68,000" }
+        ]
     };
     const DEFAULT_PACKAGE_BY_ID = Object.fromEntries(
         DEFAULT_PACKAGES.map((packageItem) => [packageItem.id, packageItem])
@@ -189,7 +184,7 @@
                     price: String(item?.price || "").trim()
                 }))
                 .filter((item) => item.label && item.price)
-                .slice(0, 4);
+                .slice(0, 8);
         }
 
         const guestLabels = String(fallbackGuestLabel || "")
@@ -208,7 +203,7 @@
         return guestLabels.map((label, index) => ({
             label,
             price: rateLabels[index]
-        })).filter((item) => item.label && item.price).slice(0, 4);
+        })).filter((item) => item.label && item.price).slice(0, 8);
     }
 
     function normalizeDownPaymentTiers(value, pricingTiers = [], fallbackDownPaymentAmount = "") {
@@ -281,7 +276,7 @@
             description: String(rawPackage?.description || "Package details will be updated soon.").trim() || "Package details will be updated soon.",
             tags: normalizeList(rawPackage?.tags).slice(0, 6),
             pricingTiers,
-            inclusions: normalizeList(rawPackage?.inclusions).slice(0, 20)
+            inclusions: normalizeList(rawPackage?.inclusions).slice(0, 40)
         };
     }
 
@@ -290,14 +285,17 @@
     }
 
     function isLegacyDefaultPackage(packageItem) {
-        const legacyPackage = LEGACY_DEFAULT_PACKAGE_MAP[String(packageItem?.id || "").trim()];
+        const legacyEntries = LEGACY_DEFAULT_PACKAGE_MAP[String(packageItem?.id || "").trim()];
 
-        if (!legacyPackage) {
+        if (!legacyEntries) {
             return false;
         }
 
-        return String(packageItem?.name || "").trim() === legacyPackage.name
-            && String(packageItem?.rateLabel || "").trim() === legacyPackage.rateLabel;
+        const candidateList = Array.isArray(legacyEntries) ? legacyEntries : [legacyEntries];
+        const currentName = String(packageItem?.name || "").trim();
+        const currentRate = String(packageItem?.rateLabel || "").trim();
+
+        return candidateList.some((entry) => currentName === entry.name && currentRate === entry.rateLabel);
     }
 
     function migrateLegacyCatalog(catalog) {
@@ -527,6 +525,15 @@
 
     function getPackageOptionLabel(packageItem, pricingTier = null) {
         const tierPrice = String(pricingTier?.price || "").trim();
+        const tierLabel = String(pricingTier?.label || "").trim();
+        const includeTierLabel = Boolean(tierLabel) && (
+            packageItem?.group === "celebration"
+            || (Array.isArray(packageItem?.pricingTiers) && packageItem.pricingTiers.length > 1)
+        );
+
+        if (tierPrice && includeTierLabel) {
+            return `${packageItem.name} (${tierLabel}) - ${tierPrice}`;
+        }
 
         if (tierPrice) {
             return `${packageItem.name} - ${tierPrice}`;

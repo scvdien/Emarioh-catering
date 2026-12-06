@@ -273,8 +273,8 @@ function emarioh_render_admin_client_rows(array $clients, array $bookingsByUserI
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Emarioh Catering Services Clients</title>
     <?= emarioh_render_vendor_head_assets(); ?>
-    <link rel="stylesheet" href="assets/css/index.css?v=20260903b">
-    <link rel="stylesheet" href="assets/css/pages/admin-clients.css?v=20260418c">
+    <link rel="stylesheet" href="assets/css/index.css?v=20261204a">
+    <link rel="stylesheet" href="assets/css/pages/admin-clients.css?v=20261204b">
     <link rel="stylesheet" href="assets/css/admin-mobile-notification.css?v=20260710d">
 </head>
 <body class="admin-dashboard-page admin-clients-page" data-auth-guard="admin">
@@ -288,7 +288,7 @@ function emarioh_render_admin_client_rows(array $clients, array $bookingsByUserI
                         </span>
                         <div class="sidebar-brand__copy">
                             <span class="sidebar-brand__name">Emarioh</span>
-                            <span class="sidebar-brand__sub">Catering Services</span>
+                            <span class="sidebar-brand__sub">Admin Portal</span>
                         </div>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
@@ -297,13 +297,13 @@ function emarioh_render_admin_client_rows(array $clients, array $bookingsByUserI
                 <div class="offcanvas-body p-0">
                     <div class="sidebar-inner d-flex flex-column h-100">
                         <div class="sidebar-brand">
-                            <a href="index.php" class="sidebar-brand__link text-decoration-none" id="dashboardSidebarLabel" aria-label="Emarioh Catering Services Admin Dashboard">
+                            <a href="index.php" class="sidebar-brand__link text-decoration-none" id="dashboardSidebarLabel" aria-label="Emarioh Catering Services Admin Portal">
                                 <span class="sidebar-brand__frame">
                                     <img src="assets/images/logo.jpg" alt="Emarioh Catering Services" class="sidebar-brand__logo">
                                 </span>
                                 <span class="sidebar-brand__copy">
                                     <span class="sidebar-brand__name">Emarioh</span>
-                                    <span class="sidebar-brand__sub">Catering Services</span>
+                                    <span class="sidebar-brand__sub">Admin Portal</span>
                                 </span>
                             </a>
                         </div>
@@ -385,53 +385,81 @@ function emarioh_render_admin_client_rows(array $clients, array $bookingsByUserI
     </div>
 
     <div class="modal fade booking-modal booking-details-modal" id="clientDetailsModal" tabindex="-1" aria-labelledby="clientDetailsModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content booking-modal__content">
-                <div class="modal-header booking-modal__header booking-details-modal__header">
-                    <div class="booking-details-modal__heading">
-                        <p class="panel-heading__eyebrow">Client Details</p>
-                        <h2 class="booking-modal__title" id="clientDetailsModalLabel">Client Name</h2>
-                        <p class="booking-details-modal__subtitle" id="clientDetailsLastBooking">Latest Booking</p>
-                        <p class="booking-details-modal__summary" id="clientDetailsSummary">Client since Month Year | 0 bookings | Last activity not available</p>
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable cld-dialog">
+            <div class="modal-content booking-modal__content cld-content">
+                <div class="modal-header booking-modal__header cld-header">
+                    <div class="cld-header__lead">
+                        <span class="cld-avatar" id="clientDetailsAvatar" aria-hidden="true">CL</span>
+                        <div class="cld-header__info">
+                            <div class="cld-header__kicker-row">
+                                <span class="panel-heading__eyebrow">Client Profile</span>
+                                <span class="cld-count-badge" id="clientDetailsTotalBookings">0 bookings</span>
+                            </div>
+                            <h2 class="booking-modal__title cld-header__name" id="clientDetailsModalLabel">Client Name</h2>
+                            <div class="cld-header__meta">
+                                <span class="cld-meta-item">
+                                    <i class="bi bi-telephone" aria-hidden="true"></i>
+                                    <span id="clientDetailsMobile">0917 000 0000</span>
+                                </span>
+                                <span class="cld-meta-sep" aria-hidden="true">&middot;</span>
+                                <span class="cld-meta-item">
+                                    <i class="bi bi-calendar-check" aria-hidden="true"></i>
+                                    <span id="clientDetailsSince">Member</span>
+                                </span>
+                                <span class="cld-meta-item cld-meta-alt" id="clientDetailsAlternateWrap" hidden>
+                                    <span class="cld-meta-sep" aria-hidden="true">&middot;</span>
+                                    <i class="bi bi-person-lines-fill" aria-hidden="true"></i>
+                                    <span>Alt: <span id="clientDetailsAlternateContact">Not provided</span></span>
+                                </span>
+                            </div>
+                        </div>
                     </div>
-                    <div class="booking-details-modal__header-actions">
-                        <span class="status-pill status-pill--pending" id="clientDetailsStatus">Pending</span>
+                    <div class="booking-details-modal__header-actions cld-header__actions">
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                 </div>
 
-                <div class="modal-body booking-modal__body">
-                    <div class="booking-details-grid">
-                        <section class="booking-details-card">
-                            <h3 class="booking-details-card__title">Contact</h3>
-                            <dl class="booking-details-list">
-                                <div><dt>Mobile</dt><dd id="clientDetailsMobile">0917 000 0000</dd></div>
-                                <div><dt>Alternate Contact</dt><dd id="clientDetailsAlternateContact">Not provided</dd></div>
-                                <div><dt>Preferred Contact</dt><dd id="clientDetailsPreferredContact">Mobile</dd></div>
-                            </dl>
-                        </section>
+                <div class="modal-body booking-modal__body cld-body">
+                    <section class="cld-card cld-latest-card">
+                        <div class="cld-card__head">
+                            <span class="cld-card__title"><i class="bi bi-calendar-event" aria-hidden="true"></i>Latest Booking</span>
+                            <div class="cld-latest-badges">
+                                <span class="cld-ref-badge" id="clientDetailsReference">-</span>
+                                <span class="status-pill status-pill--pending cld-status-pill" id="clientDetailsStatus">Pending</span>
+                            </div>
+                        </div>
+                        <div class="cld-latest-grid">
+                            <div class="cld-latest-item">
+                                <span class="cld-latest-item__label">Event</span>
+                                <strong class="cld-latest-item__value" id="clientDetailsBookingName">No active booking</strong>
+                            </div>
+                            <div class="cld-latest-item">
+                                <span class="cld-latest-item__label">Schedule</span>
+                                <strong class="cld-latest-item__value" id="clientDetailsEventDate">No event date yet</strong>
+                            </div>
+                            <div class="cld-latest-item">
+                                <span class="cld-latest-item__label">Venue</span>
+                                <strong class="cld-latest-item__value" id="clientDetailsVenue">No venue submitted</strong>
+                            </div>
+                        </div>
+                    </section>
 
-                        <section class="booking-details-card">
-                            <h3 class="booking-details-card__title">Latest Booking</h3>
-                            <dl class="booking-details-list">
-                                <div><dt>Booking</dt><dd id="clientDetailsBookingName">Booking</dd></div>
-                                <div><dt>Reference</dt><dd id="clientDetailsReference">Reference</dd></div>
-                                <div><dt>Event Date</dt><dd id="clientDetailsEventDate">Event date</dd></div>
-                                <div><dt>Venue</dt><dd id="clientDetailsVenue">Venue</dd></div>
-                            </dl>
-                        </section>
-
-                        <section class="booking-details-card booking-details-card--full">
-                            <h3 class="booking-details-card__title">Completed Events</h3>
-                            <div class="client-history-list" id="clientDetailsHistory"></div>
-                            <p class="client-history-empty" id="clientDetailsHistoryEmpty" hidden>No completed events yet.</p>
-                        </section>
-                    </div>
+                    <section class="cld-card cld-history-card">
+                        <div class="cld-card__head">
+                            <span class="cld-card__title"><i class="bi bi-check2-circle" aria-hidden="true"></i>Completed Events</span>
+                            <span class="cld-history-count" id="clientDetailsHistoryCount">0</span>
+                        </div>
+                        <div class="client-history-list" id="clientDetailsHistory"></div>
+                        <p class="client-history-empty" id="clientDetailsHistoryEmpty" hidden>No completed events yet.</p>
+                    </section>
                 </div>
 
-                <div class="modal-footer booking-modal__footer">
-                    <a class="action-btn action-btn--primary text-decoration-none" href="admin-bookings.php" id="clientDetailsBookingLink">Open Booking</a>
-                    <button type="button" class="action-btn" data-bs-dismiss="modal">Close</button>
+                <div class="modal-footer booking-modal__footer cld-footer">
+                    <button type="button" class="action-btn action-btn--ghost" data-bs-dismiss="modal">Close</button>
+                    <a class="action-btn action-btn--primary text-decoration-none" href="admin-bookings.php" id="clientDetailsBookingLink">
+                        <span>Open Booking</span>
+                        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                    </a>
                 </div>
             </div>
         </div>
@@ -440,6 +468,6 @@ function emarioh_render_admin_client_rows(array $clients, array $bookingsByUserI
     <?= emarioh_render_vendor_runtime_assets(true); ?>
     <script src="assets/js/auth-api.js"></script>
     <script src="assets/js/logout-confirmation.js"></script>
-    <script src="assets/js/pages/index.js?v=20260418d"></script>
+    <script src="assets/js/pages/index.js?v=20261204d"></script>
 </body>
 </html>

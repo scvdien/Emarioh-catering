@@ -2192,7 +2192,7 @@ function emarioh_default_sms_templates(): array
             'template_key' => 'final_event_reminder',
             'template_name' => 'Final Event Reminder',
             'trigger_label' => 'Final event reminder',
-            'use_case' => 'Sent by the admin before the scheduled event date for final coordination.',
+            'use_case' => 'Automatically sent 1 day before the scheduled event date for final coordination.',
             'template_body' => 'Emarioh Catering: Hi [Client Name], this is your event reminder for [Event Date]. Please keep your line open for final coordination. Thank you.',
             'placeholders' => '[Client Name], [Booking Ref], [Event Date], [Event Time], [Event Type], [Event Schedule]',
             'sort_order' => 70,
@@ -3889,6 +3889,7 @@ function emarioh_save_public_service_cards(PDO $db, array $changes): array
 function emarioh_gallery_category_options(): array
 {
     return [
+        'food' => 'Food & Dishes',
         'wedding' => 'Wedding',
         'birthday' => 'Birthday',
         'corporate' => 'Corporate',
@@ -4395,6 +4396,9 @@ function emarioh_client_notification_status_label(string $status): string
     return match ($status) {
         'payment_received' => 'Payment Confirmed',
         'manual_payment' => 'Payment Recorded',
+        'coordination_scheduled' => 'Office Visit',
+        'coordination_rescheduled' => 'Visit Rescheduled',
+        'addons_updated' => 'Add-ons Updated',
         default => emarioh_booking_status_label($status),
     };
 }
@@ -4402,7 +4406,7 @@ function emarioh_client_notification_status_label(string $status): string
 function emarioh_client_notification_status_class(string $status): string
 {
     return match ($status) {
-        'payment_received', 'manual_payment' => 'confirmed',
+        'payment_received', 'manual_payment', 'coordination_scheduled', 'coordination_rescheduled', 'addons_updated' => 'confirmed',
         default => emarioh_booking_client_status_class($status),
     };
 }
@@ -4934,7 +4938,7 @@ function emarioh_resolve_booking_down_payment_amount_value(array $booking, ?arra
     return 0.0;
 }
 
-function emarioh_resolve_booking_full_amount_value(array $booking, ?array $package = null): float
+function emarioh_resolve_booking_base_amount_value(array $booking, ?array $package = null): float
 {
     $tierPrice = trim((string) ($booking['package_tier_price'] ?? ''));
     $rateSource = $tierPrice !== ''
@@ -4959,6 +4963,14 @@ function emarioh_resolve_booking_full_amount_value(array $booking, ?array $packa
 
     $guestCount = max(1, (int) ($booking['guest_count'] ?? 0));
     return $baseAmount * $guestCount;
+}
+
+function emarioh_resolve_booking_full_amount_value(array $booking, ?array $package = null): float
+{
+    $baseAmount = emarioh_resolve_booking_base_amount_value($booking, $package);
+    $addonsTotal = max(0.0, (float) ($booking['addons_total'] ?? 0));
+
+    return round($baseAmount + $addonsTotal, 2);
 }
 
 function emarioh_resolve_booking_payment_plan(
@@ -6864,6 +6876,10 @@ function emarioh_build_client_portal_billing_details(PDO $db, array $booking, ?a
     $amountPaidValue = max(0, (float) ($invoice['amount_paid'] ?? 0));
     $balanceDueValue = max(0, (float) ($invoice['balance_due'] ?? 0));
     $amountToPayNowValue = max(0, (float) ($paymentPlan['charge_amount_value'] ?? $balanceDueValue));
+    $bookingAddons = emarioh_fetch_booking_addons($db, (int) ($booking['id'] ?? 0));
+    $addonsTotalValue = emarioh_calculate_booking_addons_total($bookingAddons);
+    $baseAmountValue = max(0, emarioh_resolve_booking_base_amount_value($booking, $package));
+    $serializedAddons = array_map('emarioh_serialize_booking_addon', $bookingAddons);
     $receipt = $amountPaidValue > 0
         ? emarioh_find_payment_receipt_by_invoice($db, (int) ($invoice['id'] ?? 0))
         : null;
@@ -6893,6 +6909,11 @@ function emarioh_build_client_portal_billing_details(PDO $db, array $booking, ?a
         'amountToPayNowValue' => $amountToPayNowValue,
         'totalAmount' => emarioh_format_money_amount($amountDueValue),
         'totalAmountValue' => $amountDueValue,
+        'baseAmount' => emarioh_format_money_amount($baseAmountValue),
+        'baseAmountValue' => $baseAmountValue,
+        'addonsTotal' => emarioh_format_money_amount($addonsTotalValue),
+        'addonsTotalValue' => $addonsTotalValue,
+        'addons' => $serializedAddons,
         'totalPaid' => emarioh_format_money_amount($amountPaidValue),
         'totalPaidValue' => $amountPaidValue,
         'pendingBalance' => emarioh_format_money_amount($balanceDueValue),
@@ -7576,7 +7597,13 @@ function emarioh_fetch_client_notifications(PDO $db, int $userId, int $limit = 8
         $eventDateStr = !empty($row['event_date']) ? emarioh_format_booking_date_label((string) $row['event_date']) : '';
 
         // Format title & message from the client's direct perspective (2nd-person "You / Your")
-        if ($status === 'cancelled' || str_contains(strtolower($rawTitle), 'cancelled')) {
+        if ($status === 'coordination_rescheduled' || (str_contains(strtolower($rawTitle), 'office visit') && str_contains(strtolower($rawTitle), 'rescheduled'))) {
+            $title = 'Office visit rescheduled';
+            $message = $rawSummary !== '' ? $rawSummary : ('Emarioh Catering updated your final coordination office visit schedule for ' . $eventLabel . '.');
+        } elseif ($status === 'coordination_scheduled' || str_contains(strtolower($rawTitle), 'final coordination') || str_contains(strtolower($rawTitle), 'office visit')) {
+            $title = $changedByUserId === $userId ? 'Office visit scheduled' : 'Office visit scheduled by Emarioh';
+            $message = $rawSummary !== '' ? $rawSummary : ('Your final coordination office visit for ' . $eventLabel . ' has been scheduled.');
+        } elseif ($status === 'cancelled' || str_contains(strtolower($rawTitle), 'cancelled')) {
             $title = 'Booking cancelled';
             if ($changedByUserId === $userId || str_contains(strtolower($rawSummary), 'client cancelled') || str_contains(strtolower($rawTitle), 'by client')) {
                 $message = 'You cancelled this booking request from the portal.';
@@ -7598,6 +7625,9 @@ function emarioh_fetch_client_notifications(PDO $db, int $userId, int $limit = 8
         } elseif ($status === 'manual_payment' || str_contains(strtolower($rawTitle), 'manual payment')) {
             $title = 'Manual payment recorded';
             $message = $rawSummary !== '' ? $rawSummary : ('An admin recorded your payment for ' . $eventLabel . '. Review Billing for your updated invoice and receipt.');
+        } elseif ($status === 'addons_updated' || str_contains(strtolower($rawTitle), 'add-on')) {
+            $title = $rawTitle !== '' ? $rawTitle : 'Booking add-ons updated';
+            $message = $rawSummary !== '' ? $rawSummary : ('Your add-ons for ' . $eventLabel . ' were updated. Review Billing for your updated balance.');
         } elseif ($status === 'payment_received' || str_contains(strtolower($rawTitle), 'online payment') || str_contains(strtolower($rawTitle), 'payment received')) {
             $title = 'Online payment confirmed';
             $message = $rawSummary !== '' ? $rawSummary : ('Your online payment was confirmed. Review Billing for your updated invoice and receipt.');
@@ -7620,10 +7650,12 @@ function emarioh_fetch_client_notifications(PDO $db, int $userId, int $limit = 8
             'statusClass' => emarioh_client_notification_status_class($status),
             'time' => trim((string) ($row['created_at'] ?? '')),
             'timeLabel' => emarioh_format_log_datetime((string) ($row['created_at'] ?? '')),
-            'href' => in_array($status, ['approved', 'completed', 'payment_received', 'manual_payment'], true) ? 'client-billing.php' : 'client-my-bookings.php',
+            'href' => in_array($status, ['approved', 'completed', 'payment_received', 'manual_payment', 'addons_updated'], true) ? 'client-billing.php' : 'client-my-bookings.php',
             'icon' => match ($status) {
                 'payment_received' => 'bi-credit-card-fill',
                 'manual_payment' => 'bi-cash-coin',
+                'addons_updated' => 'bi-bag-plus-fill',
+                'coordination_scheduled', 'coordination_rescheduled' => 'bi-building-check',
                 'approved', 'completed' => 'bi-check-circle-fill',
                 'rejected' => 'bi-exclamation-triangle-fill',
                 'cancelled' => 'bi-x-circle-fill',
@@ -8027,6 +8059,7 @@ function emarioh_admin_notification_icon(string $type): string
 {
     return match ($type) {
         'new_booking' => 'bi-calendar2-plus',
+        'coordination_scheduled' => 'bi-building-check',
         'payment', 'payment_received', 'manual_payment' => 'bi-wallet2',
         'inquiry' => 'bi-envelope-paper',
         'overdue_payment' => 'bi-exclamation-triangle',
@@ -8124,6 +8157,23 @@ function emarioh_mark_admin_notification_read(PDO $db, int $notificationId): ?ar
     return null;
 }
 
+function emarioh_mark_all_admin_notifications_read(PDO $db): int
+{
+    if (!emarioh_ensure_admin_notifications_table($db)) {
+        return 0;
+    }
+
+    $statement = $db->prepare("
+        UPDATE admin_notifications
+        SET status = 'read',
+            read_at = COALESCE(read_at, CURRENT_TIMESTAMP)
+        WHERE status = 'unread'
+    ");
+    $statement->execute();
+
+    return $statement->rowCount();
+}
+
 function emarioh_delete_admin_notification(PDO $db, int $notificationId): bool
 {
     if ($notificationId < 1 || !emarioh_ensure_admin_notifications_table($db)) {
@@ -8190,22 +8240,25 @@ function emarioh_sync_past_completed_bookings(PDO $db): void
     $synced = true;
 
     try {
-        $statement = $db->query("
+        $today = (new DateTimeImmutable('today'))->format('Y-m-d');
+        $statement = $db->prepare("
             SELECT id, reference, primary_contact, event_type, event_date, user_id
             FROM booking_requests
             WHERE status = 'approved'
-              AND event_date < CURDATE()
+              AND event_date < :today
         ");
-        $pastBookings = $statement ? $statement->fetchAll(PDO::FETCH_ASSOC) : [];
+        $statement->execute([':today' => $today]);
+        $pastBookings = $statement->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
         if ($pastBookings !== []) {
-            $db->exec("
+            $updateStatement = $db->prepare("
                 UPDATE booking_requests
                 SET status = 'completed',
                     completed_at = COALESCE(completed_at, NOW())
                 WHERE status = 'approved'
-                  AND event_date < CURDATE()
+                  AND event_date < :today
             ");
+            $updateStatement->execute([':today' => $today]);
 
             foreach ($pastBookings as $booking) {
                 emarioh_log_booking_status(
@@ -8225,9 +8278,401 @@ function emarioh_sync_past_completed_bookings(PDO $db): void
     }
 }
 
+function emarioh_sync_due_final_event_reminders(PDO $db): void
+{
+    static $synced = false;
+    if ($synced) {
+        return;
+    }
+    $synced = true;
+
+    try {
+        $smsConfig = emarioh_config()['sms'] ?? [];
+        if (
+            !emarioh_booking_sms_notifications_are_enabled()
+            || !emarioh_sms_provider_is_ready(is_array($smsConfig) ? $smsConfig : [])
+        ) {
+            return;
+        }
+
+        $template = emarioh_find_sms_template_by_key($db, 'final_event_reminder');
+        if ($template === null || (array_key_exists('is_active', $template) && !(bool) ($template['is_active'] ?? false))) {
+            return;
+        }
+
+        $templateId = (int) ($template['id'] ?? 0);
+        $todayDate = new DateTimeImmutable('today');
+        $today = $todayDate->format('Y-m-d');
+        $tomorrow = $todayDate->modify('+1 day')->format('Y-m-d');
+
+        $statement = $db->prepare("
+            SELECT br.*
+            FROM booking_requests br
+            WHERE br.status = 'approved'
+              AND br.event_date BETWEEN :today AND :tomorrow
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM sms_queue sq
+                  WHERE sq.booking_id = br.id
+                    AND sq.status IN ('sent', 'queued')
+                    AND (
+                        (:template_id > 0 AND sq.template_id = :template_id_match)
+                        OR LOWER(TRIM(COALESCE(sq.trigger_label, ''))) = 'final event reminder'
+                    )
+              )
+            ORDER BY br.event_date ASC, br.id ASC
+            LIMIT 5
+        ");
+        $statement->execute([
+            ':today' => $today,
+            ':tomorrow' => $tomorrow,
+            ':template_id' => $templateId,
+            ':template_id_match' => $templateId,
+        ]);
+        $dueBookings = $statement->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        foreach ($dueBookings as $booking) {
+            try {
+                emarioh_send_booking_sms_template(
+                    $db,
+                    $booking,
+                    'final_event_reminder',
+                    [
+                        'trigger_label' => 'Final event reminder',
+                        'source_label' => 'Auto Event Reminder',
+                    ]
+                );
+            } catch (Throwable $innerThrowable) {
+                // Keep page loading cleanly even if the SMS gateway is unavailable.
+            }
+        }
+    } catch (Throwable $throwable) {
+        // Safe fallback
+    }
+}
+
+function emarioh_fetch_final_reminder_sent_map(PDO $db, array $bookingIds): array
+{
+    $cleanIds = array_values(array_unique(array_filter(
+        array_map(static fn ($id): int => (int) $id, $bookingIds),
+        static fn (int $id): bool => $id > 0
+    )));
+
+    if ($cleanIds === []) {
+        return [];
+    }
+
+    try {
+        $template = emarioh_find_sms_template_by_key($db, 'final_event_reminder');
+        $templateId = (int) ($template['id'] ?? 0);
+        $placeholders = implode(', ', array_fill(0, count($cleanIds), '?'));
+        $params = array_merge($cleanIds, [$templateId, $templateId]);
+
+        $statement = $db->prepare("
+            SELECT booking_id, MAX(COALESCE(sent_at, created_at)) AS sent_at
+            FROM sms_queue
+            WHERE booking_id IN ($placeholders)
+              AND status IN ('sent', 'queued')
+              AND (
+                  (? > 0 AND template_id = ?)
+                  OR LOWER(TRIM(COALESCE(trigger_label, ''))) = 'final event reminder'
+              )
+            GROUP BY booking_id
+        ");
+        $statement->execute($params);
+        $rows = $statement->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        $map = [];
+        foreach ($rows as $row) {
+            $bid = (int) ($row['booking_id'] ?? 0);
+            if ($bid > 0) {
+                $map[$bid] = (string) ($row['sent_at'] ?? '');
+            }
+        }
+        return $map;
+    } catch (Throwable $throwable) {
+        return [];
+    }
+}
+
+function emarioh_ensure_booking_coordination_columns(PDO $db): void
+{
+    static $checked = false;
+    if ($checked) {
+        return;
+    }
+    $checked = true;
+
+    try {
+        $cols = $db->query('SHOW COLUMNS FROM booking_requests')->fetchAll(PDO::FETCH_COLUMN) ?: [];
+        if (!in_array('coordination_date', $cols, true)) {
+            $db->exec('ALTER TABLE booking_requests ADD COLUMN coordination_date DATE NULL AFTER event_time');
+        }
+        if (!in_array('coordination_time', $cols, true)) {
+            $db->exec('ALTER TABLE booking_requests ADD COLUMN coordination_time TIME NULL AFTER coordination_date');
+        }
+    } catch (Throwable $throwable) {
+        // Safe fallback if ALTER is unavailable.
+    }
+}
+
+function emarioh_format_coordination_label(?string $dateValue, ?string $timeValue = null): string
+{
+    $dateTrim = trim((string) $dateValue);
+    if ($dateTrim === '') {
+        return '';
+    }
+
+    $dateObj = DateTimeImmutable::createFromFormat('Y-m-d', $dateTrim);
+    if (!$dateObj instanceof DateTimeImmutable) {
+        return '';
+    }
+
+    $label = $dateObj->format('F j, Y');
+    $timeTrim = trim((string) $timeValue);
+    if ($timeTrim !== '') {
+        $ts = strtotime('1970-01-01 ' . $timeTrim);
+        if ($ts !== false) {
+            $label .= ' · ' . date('g:i A', $ts);
+        }
+    }
+
+    return $label;
+}
+
+function emarioh_booking_addon_catalog(): array
+{
+    return [
+        [
+            'key' => 'car-surprise',
+            'name' => 'Car Surprise',
+            'icon' => 'bi-car-front-fill',
+            'hint' => 'Surprise trunk/car decor & presentation setup',
+        ],
+        [
+            'key' => 'rose-bouquet',
+            'name' => 'Rose Bouquet',
+            'icon' => 'bi-flower1',
+            'hint' => 'Fresh arranged rose bouquet',
+        ],
+        [
+            'key' => 'money-cake',
+            'name' => 'Money Cake',
+            'icon' => 'bi-cake2-fill',
+            'hint' => 'Custom styled money cake arrangement',
+        ],
+        [
+            'key' => 'money-bouquet',
+            'name' => 'Money Bouquet',
+            'icon' => 'bi-cash-stack',
+            'hint' => 'Styled cash bouquet arrangement',
+        ],
+        [
+            'key' => 'liquor-bouquet',
+            'name' => 'Liquor Bouquet',
+            'icon' => 'bi-cup-straw',
+            'hint' => 'Custom bottle & floral bouquet',
+        ],
+        [
+            'key' => 'lechon',
+            'name' => 'Lechon',
+            'icon' => 'bi-fire',
+            'hint' => 'Whole roasted lechon (by size/kilo)',
+        ],
+    ];
+}
+
+function emarioh_ensure_booking_addons_table(PDO $db): void
+{
+    static $checked = false;
+    if ($checked) {
+        return;
+    }
+    $checked = true;
+
+    try {
+        $existing = $db->query("SHOW TABLES LIKE 'booking_addons'")->fetchColumn();
+        if ($existing !== false) {
+            return;
+        }
+
+        $db->exec(<<<'SQL'
+CREATE TABLE IF NOT EXISTS booking_addons (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    booking_id BIGINT UNSIGNED NOT NULL,
+    addon_key VARCHAR(64) NULL,
+    item_name VARCHAR(150) NOT NULL,
+    specs_note VARCHAR(255) NULL,
+    quantity INT UNSIGNED NOT NULL DEFAULT 1,
+    unit_price DECIMAL(12,2) NULL,
+    line_total DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    status ENUM('requested', 'priced') NOT NULL DEFAULT 'requested',
+    requested_by ENUM('client', 'admin') NOT NULL DEFAULT 'admin',
+    created_by_user_id INT UNSIGNED NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_booking_addons_booking (booking_id),
+    KEY idx_booking_addons_status (status),
+    CONSTRAINT fk_booking_addons_booking
+        FOREIGN KEY (booking_id) REFERENCES booking_requests(id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+SQL
+        );
+    } catch (Throwable $throwable) {
+        // Safe fallback if table creation is unavailable.
+    }
+}
+
+function emarioh_serialize_booking_addon(array $row): array
+{
+    $status = strtolower(trim((string) ($row['status'] ?? 'requested')));
+    $isPriced = $status === 'priced';
+    $quantity = max(1, (int) ($row['quantity'] ?? 1));
+    $unitPrice = $row['unit_price'] !== null ? round(max(0.0, (float) $row['unit_price']), 2) : null;
+    $lineTotal = $isPriced ? round(max(0.0, (float) ($row['line_total'] ?? ($unitPrice !== null ? $unitPrice * $quantity : 0.0))), 2) : 0.0;
+
+    return [
+        'id' => (int) ($row['id'] ?? 0),
+        'booking_id' => (int) ($row['booking_id'] ?? 0),
+        'addon_key' => trim((string) ($row['addon_key'] ?? '')),
+        'item_name' => trim((string) ($row['item_name'] ?? '')),
+        'specs_note' => trim((string) ($row['specs_note'] ?? '')),
+        'quantity' => $quantity,
+        'unit_price' => $unitPrice,
+        'unit_price_label' => $unitPrice !== null ? emarioh_format_money_amount($unitPrice) : 'TBD at office visit',
+        'line_total' => $lineTotal,
+        'line_total_label' => $isPriced ? emarioh_format_money_amount($lineTotal) : 'Pending pricing',
+        'status' => $isPriced ? 'priced' : 'requested',
+        'requested_by' => strtolower(trim((string) ($row['requested_by'] ?? 'admin'))) === 'client' ? 'client' : 'admin',
+    ];
+}
+
+function emarioh_fetch_booking_addons(PDO $db, int $bookingId): array
+{
+    if ($bookingId < 1) {
+        return [];
+    }
+
+    emarioh_ensure_booking_addons_table($db);
+
+    $statement = $db->prepare('
+        SELECT *
+        FROM booking_addons
+        WHERE booking_id = :booking_id
+        ORDER BY id ASC
+    ');
+    $statement->execute([':booking_id' => $bookingId]);
+    $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
+
+    return is_array($rows) ? $rows : [];
+}
+
+function emarioh_fetch_booking_addons_map(PDO $db, array $bookingIds): array
+{
+    emarioh_ensure_booking_addons_table($db);
+
+    $ids = array_values(array_unique(array_filter(array_map('intval', $bookingIds), static fn (int $id): bool => $id > 0)));
+    if ($ids === []) {
+        return [];
+    }
+
+    $placeholders = implode(', ', array_fill(0, count($ids), '?'));
+    $statement = $db->prepare("
+        SELECT *
+        FROM booking_addons
+        WHERE booking_id IN ($placeholders)
+        ORDER BY booking_id ASC, id ASC
+    ");
+    $statement->execute($ids);
+    $rows = $statement->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+    $map = [];
+    foreach ($rows as $row) {
+        $bid = (int) ($row['booking_id'] ?? 0);
+        if ($bid > 0) {
+            $map[$bid][] = emarioh_serialize_booking_addon($row);
+        }
+    }
+
+    return $map;
+}
+
+function emarioh_calculate_booking_addons_total(array $addons): float
+{
+    $total = 0.0;
+    foreach ($addons as $addon) {
+        $status = strtolower(trim((string) ($addon['status'] ?? 'requested')));
+        if ($status === 'priced') {
+            $total += max(0.0, (float) ($addon['line_total'] ?? 0));
+        }
+    }
+
+    return round($total, 2);
+}
+
+function emarioh_insert_client_requested_addons(PDO $db, int $bookingId, int $userId, array $addonKeys): void
+{
+    if ($bookingId < 1 || $addonKeys === []) {
+        return;
+    }
+
+    emarioh_ensure_booking_addons_table($db);
+
+    $catalogByKey = [];
+    foreach (emarioh_booking_addon_catalog() as $item) {
+        $catalogByKey[$item['key']] = $item['name'];
+    }
+
+    $seenKeys = [];
+    $insertStmt = $db->prepare('
+        INSERT INTO booking_addons (
+            booking_id,
+            addon_key,
+            item_name,
+            specs_note,
+            quantity,
+            unit_price,
+            line_total,
+            status,
+            requested_by,
+            created_by_user_id
+        ) VALUES (
+            :booking_id,
+            :addon_key,
+            :item_name,
+            NULL,
+            1,
+            NULL,
+            0.00,
+            \'requested\',
+            \'client\',
+            :created_by_user_id
+        )
+    ');
+
+    foreach ($addonKeys as $rawKey) {
+        $key = strtolower(trim((string) $rawKey));
+        if ($key === '' || !isset($catalogByKey[$key]) || isset($seenKeys[$key])) {
+            continue;
+        }
+        $seenKeys[$key] = true;
+
+        $insertStmt->execute([
+            ':booking_id' => $bookingId,
+            ':addon_key' => $key,
+            ':item_name' => $catalogByKey[$key],
+            ':created_by_user_id' => $userId > 0 ? $userId : null,
+        ]);
+    }
+}
+
 function emarioh_fetch_booking_requests(PDO $db, array $options = []): array
 {
+    emarioh_ensure_booking_coordination_columns($db);
+    emarioh_ensure_booking_addons_table($db);
     emarioh_sync_past_completed_bookings($db);
+    emarioh_sync_due_final_event_reminders($db);
 
     $sql = '
         SELECT
@@ -8238,7 +8683,18 @@ function emarioh_fetch_booking_requests(PDO $db, array $options = []): array
             pi.status AS invoice_status,
             pi.amount_due AS invoice_amount_due,
             pi.amount_paid AS invoice_amount_paid,
-            pi.balance_due AS invoice_balance_due
+            pi.balance_due AS invoice_balance_due,
+            COALESCE((
+                SELECT SUM(ba.line_total)
+                FROM booking_addons ba
+                WHERE ba.booking_id = br.id
+                  AND ba.status = \'priced\'
+            ), 0.00) AS addons_total,
+            COALESCE((
+                SELECT COUNT(*)
+                FROM booking_addons ba2
+                WHERE ba2.booking_id = br.id
+            ), 0) AS addons_count
         FROM booking_requests br
         LEFT JOIN users reviewer
             ON reviewer.id = br.reviewed_by_user_id
@@ -8322,6 +8778,22 @@ function emarioh_find_booking_by_id(PDO $db, int $bookingId): ?array
     ]);
 
     return $bookings[0] ?? null;
+}
+
+function emarioh_booking_min_prep_days(): int
+{
+    return 3;
+}
+
+function emarioh_booking_min_lead_days(): int
+{
+    // Today (booking day) + 3 full preparation days in between = +4 days to earliest event date.
+    return emarioh_booking_min_prep_days() + 1;
+}
+
+function emarioh_booking_minimum_event_date(): DateTimeImmutable
+{
+    return (new DateTimeImmutable('today'))->modify('+' . emarioh_booking_min_lead_days() . ' days');
 }
 
 function emarioh_fetch_booked_event_dates(PDO $db): array

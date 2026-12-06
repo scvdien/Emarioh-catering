@@ -7,17 +7,95 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
 $publicSiteSettings = emarioh_default_public_site_settings();
 $publicServiceCards = emarioh_default_public_service_cards();
 $galleryItems = [];
+$servicePackageCatalog = [];
 
 try {
     $db = emarioh_db();
     $publicSiteSettings = emarioh_fetch_public_site_settings($db);
     $publicServiceCards = emarioh_fetch_public_service_cards($db);
     $galleryItems = emarioh_fetch_gallery_items($db);
+    $servicePackageCatalog = emarioh_fetch_service_package_catalog($db);
 } catch (Throwable $throwable) {
     $publicSiteSettings = emarioh_default_public_site_settings();
     $publicServiceCards = emarioh_default_public_service_cards();
     $galleryItems = [];
+    $servicePackageCatalog = [];
 }
+
+$hasDatabasePackages = $servicePackageCatalog !== [];
+$activePerHeadPackages = array_values(array_filter(
+    $servicePackageCatalog,
+    static fn ($item): bool => is_array($item)
+        && strtolower(trim((string) ($item['group'] ?? ''))) === 'per-head'
+        && strtolower(trim((string) ($item['status'] ?? ''))) === 'active'
+));
+$activeCelebrationPackages = array_values(array_filter(
+    $servicePackageCatalog,
+    static fn ($item): bool => is_array($item)
+        && strtolower(trim((string) ($item['group'] ?? ''))) === 'celebration'
+        && strtolower(trim((string) ($item['status'] ?? ''))) === 'active'
+));
+$showPerHeadPanel = !$hasDatabasePackages || $activePerHeadPackages !== [];
+$showCelebrationPanel = !$hasDatabasePackages || $activeCelebrationPackages !== [];
+$visiblePackagePanelCount = ($showPerHeadPanel ? 1 : 0) + ($showCelebrationPanel ? 1 : 0);
+$packagesBoardBodyStyle = $visiblePackagePanelCount === 1
+    ? ' style="grid-template-columns: minmax(0, 1fr);"'
+    : '';
+$perHeadSubheading = 'Minimum of 50 persons';
+if ($activePerHeadPackages !== []) {
+    $firstGuestLabel = trim((string) ($activePerHeadPackages[0]['guestLabel'] ?? ''));
+    if ($firstGuestLabel !== '') {
+        $perHeadSubheading = $firstGuestLabel;
+    }
+}
+$formatPublicPaxLabel = static function (string $label): string {
+    $trimmed = trim($label);
+    if ($trimmed === '') {
+        return '';
+    }
+    return preg_replace('/(\d+)\s*pax\b/i', '$1 pax', $trimmed) ?? $trimmed;
+};
+$formatPublicPriceLabel = static function (string $price): string {
+    $trimmed = trim($price);
+    if ($trimmed === '') {
+        return '';
+    }
+    return preg_replace('/^P(?=\d)/i', 'PHP ', $trimmed) ?? $trimmed;
+};
+$resolveCelebrationTiers = static function (array $pkg): array {
+    $pricingTiers = is_array($pkg['pricingTiers'] ?? null) ? $pkg['pricingTiers'] : [];
+    $tiers = [];
+
+    foreach ($pricingTiers as $tier) {
+        if (!is_array($tier)) {
+            continue;
+        }
+        $label = trim((string) ($tier['label'] ?? ''));
+        $price = trim((string) ($tier['price'] ?? ''));
+        if ($label !== '' && $price !== '') {
+            $tiers[] = ['label' => $label, 'price' => $price];
+        }
+    }
+
+    if ($tiers !== []) {
+        return $tiers;
+    }
+
+    $guestParts = array_values(array_filter(array_map('trim', explode('|', (string) ($pkg['guestLabel'] ?? '')))));
+    $rateParts = array_values(array_filter(array_map('trim', explode('|', (string) ($pkg['rateLabel'] ?? '')))));
+
+    if ($guestParts !== [] && count($guestParts) === count($rateParts)) {
+        foreach ($guestParts as $idx => $label) {
+            $tiers[] = ['label' => $label, 'price' => $rateParts[$idx]];
+        }
+        return $tiers;
+    }
+
+    return [[
+        'label' => trim((string) ($pkg['guestLabel'] ?? '')) ?: 'Package',
+        'price' => trim((string) ($pkg['rateLabel'] ?? '')) ?: 'Rate pending',
+    ]];
+};
 
 $heroImagePath = emarioh_normalize_public_asset_path(
     (string) ($publicSiteSettings['hero_image_path'] ?? ''),
@@ -447,107 +525,174 @@ $hasPublicContactDetails = $publicContactServiceArea !== ''
                         <p>Discover the perfect catering package for your event. Choose from per-head offers or complete celebration packages for weddings, birthdays, and milestone gatherings.</p>
                     </div>
 
-                    <div class="packages-board__body">
+                    <?php if ($visiblePackagePanelCount > 0): ?>
+                    <div class="packages-board__body"<?= $packagesBoardBodyStyle ?>>
+                        <?php if ($showPerHeadPanel): ?>
                         <article class="packages-panel packages-panel--per-head" data-reveal>
                             <div class="packages-panel__heading">
                                 <h3>Per-Head Packages</h3>
-                                <p>Minimum of 50 persons</p>
+                                <p><?= $escape($perHeadSubheading) ?></p>
                             </div>
 
                             <div class="packages-tier-grid">
-                                <article class="packages-tier-card" data-reveal>
-                                    <p class="packages-tier-card__price">PHP 350/HEAD</p>
-                                    <ul class="packages-tier-card__list">
-                                        <li>Rice</li>
-                                        <li>Chicken</li>
-                                        <li>Pork</li>
-                                        <li>Noodles or Pasta (Choose 1)</li>
-                                        <li>Vegetables or Salad (Choose 1)</li>
-                                        <li>Beverage</li>
-                                    </ul>
-                                </article>
+                                <?php if ($activePerHeadPackages !== []): ?>
+                                    <?php foreach ($activePerHeadPackages as $perHeadPkg): ?>
+                                        <?php
+                                            $perHeadPrice = trim((string) ($perHeadPkg['rateLabel'] ?? ''));
+                                            $perHeadInclusions = is_array($perHeadPkg['inclusions'] ?? null) ? $perHeadPkg['inclusions'] : [];
+                                        ?>
+                                        <article class="packages-tier-card" data-reveal>
+                                            <p class="packages-tier-card__price"><?= $escape($perHeadPrice) ?></p>
+                                            <ul class="packages-tier-card__list">
+                                                <?php foreach ($perHeadInclusions as $inclusion): ?>
+                                                    <li><?= $escape((string) $inclusion) ?></li>
+                                                <?php endforeach; ?>
+                                            </ul>
+                                        </article>
+                                    <?php endforeach; ?>
+                                <?php else: ?>
+                                    <article class="packages-tier-card" data-reveal>
+                                        <p class="packages-tier-card__price">PHP 500/HEAD</p>
+                                        <ul class="packages-tier-card__list">
+                                            <li>Rice</li>
+                                            <li>Chicken</li>
+                                            <li>Pork</li>
+                                            <li>Noodles/Pasta (Choose 1)</li>
+                                            <li>Vegetable/Salad (Choose 1)</li>
+                                            <li>Beverage</li>
+                                        </ul>
+                                    </article>
 
-                                <article class="packages-tier-card" data-reveal>
-                                    <p class="packages-tier-card__price">PHP 400/HEAD</p>
-                                    <ul class="packages-tier-card__list">
-                                        <li>Rice</li>
-                                        <li>Chicken</li>
-                                        <li>Pork</li>
-                                        <li>Fish</li>
-                                        <li>Vegetables or Salad (Choose 1)</li>
-                                        <li>Beverage</li>
-                                    </ul>
-                                </article>
+                                    <article class="packages-tier-card" data-reveal>
+                                        <p class="packages-tier-card__price">PHP 600/HEAD</p>
+                                        <ul class="packages-tier-card__list">
+                                            <li>Rice</li>
+                                            <li>Chicken</li>
+                                            <li>Pork</li>
+                                            <li>Fish</li>
+                                            <li>Vegetable/Salad (Choose 1)</li>
+                                            <li>Beverage</li>
+                                        </ul>
+                                    </article>
 
-                                <article class="packages-tier-card" data-reveal>
-                                    <p class="packages-tier-card__price">PHP 500/HEAD</p>
-                                    <ul class="packages-tier-card__list">
-                                        <li>Rice</li>
-                                        <li>Soup</li>
-                                        <li>Chicken</li>
-                                        <li>Pork</li>
-                                        <li>Fish</li>
-                                        <li>Vegetables or Salad (Choose 1)</li>
-                                        <li>Beverage</li>
-                                        <li>Dessert</li>
-                                    </ul>
-                                </article>
+                                    <article class="packages-tier-card" data-reveal>
+                                        <p class="packages-tier-card__price">PHP 700/HEAD</p>
+                                        <ul class="packages-tier-card__list">
+                                            <li>Rice</li>
+                                            <li>Soup</li>
+                                            <li>Chicken</li>
+                                            <li>Pork</li>
+                                            <li>Fish</li>
+                                            <li>Vegetable/Salad (Choose 1)</li>
+                                            <li>Beverage</li>
+                                            <li>Dessert</li>
+                                        </ul>
+                                    </article>
 
-                                <article class="packages-tier-card" data-reveal>
-                                    <p class="packages-tier-card__price">PHP 600/HEAD</p>
-                                    <ul class="packages-tier-card__list">
-                                        <li>Rice</li>
-                                        <li>Soup</li>
-                                        <li>Chicken</li>
-                                        <li>Pork</li>
-                                        <li>Fish</li>
-                                        <li>Noodles or Pasta (Choose 1)</li>
-                                        <li>Vegetables or Salad (Choose 1)</li>
-                                        <li>2 Kinds of Beverage</li>
-                                        <li>Dessert</li>
-                                    </ul>
-                                </article>
+                                    <article class="packages-tier-card" data-reveal>
+                                        <p class="packages-tier-card__price">PHP 1,000/HEAD</p>
+                                        <ul class="packages-tier-card__list">
+                                            <li>Rice</li>
+                                            <li>Soup</li>
+                                            <li>Chicken</li>
+                                            <li>Pork</li>
+                                            <li>Fish</li>
+                                            <li>Beef</li>
+                                            <li>Noodles/Pasta (Choose 1)</li>
+                                            <li>Vegetable/Salad (Choose 1)</li>
+                                            <li>Two kinds of Beverage (Unlimited)</li>
+                                            <li>Dessert</li>
+                                        </ul>
+                                    </article>
+                                <?php endif; ?>
                             </div>
                         </article>
+                        <?php endif; ?>
 
+                        <?php if ($showCelebrationPanel): ?>
                         <article class="packages-panel packages-panel--event" data-reveal>
                             <div class="packages-panel__heading">
                                 <h3>Wedding &amp; Birthday Packages</h3>
                                 <p>Complete event-ready setup for milestone celebrations</p>
                             </div>
 
-                            <div class="packages-event-card">
-                                <div class="packages-event-card__rates" aria-label="Wedding and birthday package sizes">
-                                    <span class="packages-event-card__pill">50 pax</span>
-                                    <span class="packages-event-card__pill">100 pax</span>
-                                    <span class="packages-event-card__pill">150 pax</span>
-                                </div>
+                            <?php if ($activeCelebrationPackages !== []): ?>
+                                <?php foreach ($activeCelebrationPackages as $celebrationPkg): ?>
+                                    <?php
+                                        $celebrationTiers = $resolveCelebrationTiers($celebrationPkg);
+                                        $tierCount = count($celebrationTiers);
+                                        $tierGridStyle = $tierCount !== 3 && $tierCount > 0
+                                            ? ' style="grid-template-columns: repeat(' . $tierCount . ', minmax(0, 1fr));"'
+                                            : '';
+                                        $celebrationInclusions = is_array($celebrationPkg['inclusions'] ?? null) ? $celebrationPkg['inclusions'] : [];
+                                        $celebrationDesc = trim((string) ($celebrationPkg['description'] ?? ''));
+                                        if ($celebrationDesc === '') {
+                                            $celebrationDesc = 'Ideal for weddings, debuts, birthdays, anniversaries, and elegant family celebrations.';
+                                        }
+                                    ?>
+                                    <div class="packages-event-card">
+                                        <div class="packages-event-card__rates" aria-label="Wedding and birthday package sizes"<?= $tierGridStyle ?>>
+                                            <?php foreach ($celebrationTiers as $tier): ?>
+                                                <span class="packages-event-card__pill"><?= $escape($formatPublicPaxLabel((string) $tier['label'])) ?></span>
+                                            <?php endforeach; ?>
+                                        </div>
 
-                                <div class="packages-event-card__prices" aria-label="Wedding and birthday package prices">
-                                    <p class="packages-event-card__price">PHP 50,000</p>
-                                    <p class="packages-event-card__price">PHP 85,000</p>
-                                    <p class="packages-event-card__price">PHP 120,000</p>
-                                </div>
+                                        <div class="packages-event-card__prices" aria-label="Wedding and birthday package prices"<?= $tierGridStyle ?>>
+                                            <?php foreach ($celebrationTiers as $tier): ?>
+                                                <p class="packages-event-card__price"><?= $escape($formatPublicPriceLabel((string) $tier['price'])) ?></p>
+                                            <?php endforeach; ?>
+                                        </div>
 
-                                <div class="packages-event-card__content">
-                                    <ul class="packages-event-card__list">
-                                        <li>Three main dishes: pork, chicken, and fish</li>
-                                        <li>Vegetables, soup, dessert, and one beverage choice</li>
-                                        <li>Unlimited rice, water, and ice for the full event</li>
-                                        <li>Full buffet setup and complete dining arrangement</li>
-                                        <li>Two-tier wedding or celebration cake</li>
-                                        <li>Tiffany chairs, couple couch, and styled centerpiece setup</li>
-                                        <li>Themed event styling with polished on-site service support</li>
-                                    </ul>
+                                        <div class="packages-event-card__content">
+                                            <ul class="packages-event-card__list">
+                                                <?php foreach ($celebrationInclusions as $inclusion): ?>
+                                                    <li><?= $escape((string) $inclusion) ?></li>
+                                                <?php endforeach; ?>
+                                            </ul>
 
-                                    <div class="packages-event-card__actions">
-                                        <p>Ideal for weddings, debuts, birthdays, anniversaries, and elegant family celebrations.</p>
-                                        <a class="public-button public-button--gold" href="registration.php">Request This Package</a>
+                                            <div class="packages-event-card__actions">
+                                                <p><?= $escape($celebrationDesc) ?></p>
+                                                <a class="public-button public-button--gold" href="registration.php">Request This Package</a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
+                            <?php else: ?>
+                                <div class="packages-event-card">
+                                    <div class="packages-event-card__rates" aria-label="Wedding and birthday package sizes">
+                                        <span class="packages-event-card__pill">50 pax</span>
+                                        <span class="packages-event-card__pill">100 pax</span>
+                                        <span class="packages-event-card__pill">150 pax</span>
+                                    </div>
+
+                                    <div class="packages-event-card__prices" aria-label="Wedding and birthday package prices">
+                                        <p class="packages-event-card__price">PHP 50,000</p>
+                                        <p class="packages-event-card__price">PHP 85,000</p>
+                                        <p class="packages-event-card__price">PHP 120,000</p>
+                                    </div>
+
+                                    <div class="packages-event-card__content">
+                                        <ul class="packages-event-card__list">
+                                            <li>Three main dishes: pork, chicken, and fish</li>
+                                            <li>Vegetables, soup, dessert, and one beverage choice</li>
+                                            <li>Unlimited rice, water, and ice for the full event</li>
+                                            <li>Full buffet setup and complete dining arrangement</li>
+                                            <li>Two-tier wedding or celebration cake</li>
+                                            <li>Tiffany chairs, couple couch, and styled centerpiece setup</li>
+                                            <li>Themed event styling with polished on-site service support</li>
+                                        </ul>
+
+                                        <div class="packages-event-card__actions">
+                                            <p>Ideal for weddings, debuts, birthdays, anniversaries, and elegant family celebrations.</p>
+                                            <a class="public-button public-button--gold" href="registration.php">Request This Package</a>
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
+                            <?php endif; ?>
                         </article>
+                        <?php endif; ?>
                     </div>
+                    <?php endif; ?>
 
                     <p class="packages-board__note">Package inclusions may vary depending on the selected event type, guest count, final arrangement, and menu availability.</p>
                 </div>
@@ -561,11 +706,12 @@ $hasPublicContactDetails = $publicContactServiceArea !== ''
                         <p class="section-kicker gallery-board__kicker">Gallery</p>
                         <h2>Gallery</h2>
                         <p class="gallery-board__eyebrow">Moments We&apos;ve Made Memorable</p>
-                        <p>A glimpse of our catering setups and the beautiful events we&apos;ve been part of.</p>
+                        <p>A glimpse of our signature dishes, catering setups, and the beautiful events we&apos;ve been part of.</p>
                     </div>
 
                     <div class="gallery-toolbar" data-reveal>
-                        <button class="gallery-filter is-active" type="button" data-filter="all">All Events</button>
+                        <button class="gallery-filter is-active" type="button" data-filter="all">All</button>
+                        <button class="gallery-filter" type="button" data-filter="food">Food &amp; Dishes</button>
                         <button class="gallery-filter" type="button" data-filter="wedding">Weddings</button>
                         <button class="gallery-filter" type="button" data-filter="birthday">Birthdays</button>
                         <button class="gallery-filter" type="button" data-filter="corporate">Corporate</button>

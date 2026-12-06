@@ -39,18 +39,22 @@ function emarioh_admin_events_time_sort(?string $value): int
 
 $scheduleEvents = array_map(static function (array $booking): array {
     $guestCount = (int) ($booking['guest_count'] ?? 0);
+    $rawStatus = strtolower(trim((string) ($booking['status'] ?? 'pending_review')));
 
     return [
+        'id' => (int) ($booking['id'] ?? 0),
         'reference' => (string) ($booking['reference'] ?? ''),
         'date' => (string) ($booking['event_date'] ?? ''),
         'time' => emarioh_admin_events_time_label((string) ($booking['event_time'] ?? '')),
         'timeSort' => emarioh_admin_events_time_sort((string) ($booking['event_time'] ?? '')),
         'client' => (string) ($booking['primary_contact'] ?? 'Client'),
+        'mobile' => emarioh_format_mobile((string) ($booking['primary_mobile'] ?? '')),
         'eventType' => (string) ($booking['event_type'] ?? 'Event'),
         'packageName' => trim((string) ($booking['package_label'] ?? '')) ?: 'Package to follow',
         'venue' => (string) ($booking['venue_name'] ?? 'Venue to follow'),
         'guests' => $guestCount > 0 ? $guestCount . ' pax' : 'TBA',
-        'status' => emarioh_admin_events_status_value((string) ($booking['status'] ?? 'pending_review')),
+        'status' => emarioh_admin_events_status_value($rawStatus),
+        'rawStatus' => $rawStatus,
     ];
 }, $scheduleBookings);
 ?>
@@ -61,8 +65,8 @@ $scheduleEvents = array_map(static function (array $booking): array {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Emarioh Catering Services Booking Calendar</title>
     <?= emarioh_render_vendor_head_assets(); ?>
-    <link rel="stylesheet" href="assets/css/index.css?v=20260903b">
-    <link rel="stylesheet" href="assets/css/pages/admin-events.css?v=20260716b">
+    <link rel="stylesheet" href="assets/css/index.css?v=20261204a">
+    <link rel="stylesheet" href="assets/css/pages/admin-calendar.css?v=20261204d">
     <link rel="stylesheet" href="assets/css/admin-mobile-notification.css?v=20260710d">
 </head>
 <body class="admin-dashboard-page admin-events-page" data-schedule-default-filter="all" data-auth-guard="admin">
@@ -76,7 +80,7 @@ $scheduleEvents = array_map(static function (array $booking): array {
                         </span>
                         <div class="sidebar-brand__copy">
                             <span class="sidebar-brand__name">Emarioh</span>
-                            <span class="sidebar-brand__sub">Catering Services</span>
+                            <span class="sidebar-brand__sub">Admin Portal</span>
                         </div>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
@@ -85,13 +89,13 @@ $scheduleEvents = array_map(static function (array $booking): array {
                 <div class="offcanvas-body p-0">
                     <div class="sidebar-inner d-flex flex-column h-100">
                         <div class="sidebar-brand">
-                            <a href="index.php" class="sidebar-brand__link text-decoration-none" id="dashboardSidebarLabel" aria-label="Emarioh Catering Services Admin Dashboard">
+                            <a href="index.php" class="sidebar-brand__link text-decoration-none" id="dashboardSidebarLabel" aria-label="Emarioh Catering Services Admin Portal">
                                 <span class="sidebar-brand__frame">
                                     <img src="assets/images/logo.jpg" alt="Emarioh Catering Services" class="sidebar-brand__logo">
                                 </span>
                                 <span class="sidebar-brand__copy">
                                     <span class="sidebar-brand__name">Emarioh</span>
-                                    <span class="sidebar-brand__sub">Catering Services</span>
+                                    <span class="sidebar-brand__sub">Admin Portal</span>
                                 </span>
                             </a>
                         </div>
@@ -130,7 +134,6 @@ $scheduleEvents = array_map(static function (array $booking): array {
 
                         <div class="topbar-copy">
                             <h1 class="topbar-copy__title">Booking Calendar</h1>
-                            <p class="schedule-calendar-summary" id="dashboardCalendarHint">No bookings listed for <?= $escape(date('F Y')) ?></p>
                         </div>
                     </div>
                     <?= emarioh_render_admin_mobile_notification_button($db) ?>
@@ -138,58 +141,56 @@ $scheduleEvents = array_map(static function (array $booking): array {
 
                 <main class="dashboard-content">
                     <section class="dashboard-primary">
-                        <section class="surface-card surface-card--schedule booking-calendar-card">
-                            <div class="schedule-toolbar" aria-label="Booking calendar controls">
-                                <div class="booking-filters schedule-filters" aria-label="Schedule status filters">
-                                    <button class="booking-filter-chip is-active" type="button" data-schedule-filter="all" aria-pressed="true">All</button>
-                                    <button class="booking-filter-chip" type="button" data-schedule-filter="pending" aria-pressed="false">Pending</button>
-                                    <button class="booking-filter-chip" type="button" data-schedule-filter="approved" aria-pressed="false">Booked</button>
+                        <section class="surface-card cal-shell-card">
+                            <div class="cal-toolbar" aria-label="Booking calendar controls">
+                                <div class="cal-filters" role="group" aria-label="Schedule status filters">
+                                    <button class="cal-filter-chip is-active" type="button" data-schedule-filter="all" aria-pressed="true">
+                                        <span>All</span>
+                                        <span class="cal-filter-chip__count" id="calCountAll">0</span>
+                                    </button>
+                                    <button class="cal-filter-chip" type="button" data-schedule-filter="approved" aria-pressed="false">
+                                        <span>Booked</span>
+                                        <span class="cal-filter-chip__count" id="calCountBooked">0</span>
+                                    </button>
+                                    <button class="cal-filter-chip" type="button" data-schedule-filter="pending" aria-pressed="false">
+                                        <span>Pending</span>
+                                        <span class="cal-filter-chip__count" id="calCountPending">0</span>
+                                    </button>
                                 </div>
-                                <div class="schedule-toolbar__actions">
-                                    <div class="schedule-month-nav" aria-label="Schedule month controls">
-                                        <button class="schedule-icon-button" id="scheduleMonthPrev" type="button" aria-label="View previous month">
-                                            <i class="bi bi-chevron-left"></i>
-                                        </button>
-                                        <div class="schedule-month-nav__copy">
-                                            <strong id="scheduleMonthLabel"><?= $escape(date('F Y')) ?></strong>
+
+                                <div class="cal-toolbar__right">
+                                    <div class="cal-legend" aria-label="Calendar legend">
+                                        <span class="cal-legend__item"><span class="cal-legend__dot cal-legend__dot--booked"></span>Booked</span>
+                                        <span class="cal-legend__item"><span class="cal-legend__dot cal-legend__dot--pending"></span>Pending</span>
+                                    </div>
+
+                                    <div class="cal-nav-group">
+                                        <button class="cal-today-btn" id="scheduleTodayBtn" type="button" hidden>Today</button>
+                                        <div class="cal-month-nav" aria-label="Schedule month controls">
+                                            <button class="cal-nav-btn" id="scheduleMonthPrev" type="button" aria-label="View previous month">
+                                                <i class="bi bi-chevron-left"></i>
+                                            </button>
+                                            <strong class="cal-month-label" id="scheduleMonthLabel"><?= $escape(date('F Y')) ?></strong>
+                                            <button class="cal-nav-btn" id="scheduleMonthNext" type="button" aria-label="View next month">
+                                                <i class="bi bi-chevron-right"></i>
+                                            </button>
                                         </div>
-                                        <button class="schedule-icon-button" id="scheduleMonthNext" type="button" aria-label="View next month">
-                                            <i class="bi bi-chevron-right"></i>
-                                        </button>
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="booking-calendar-layout">
-                                <section class="schedule-calendar-panel" aria-label="Booking month view">
-                                    <div class="schedule-calendar-panel__header">
-                                        <div>
-                                            <h3>Month View</h3>
-                                        </div>
-                                    </div>
-
-                                    <div class="event-legend" aria-label="Calendar legend">
-                                        <span class="event-legend__item"><span class="event-legend__dot event-legend__dot--approved"></span>Booked</span>
-                                        <span class="event-legend__item"><span class="event-legend__dot event-legend__dot--pending"></span>Pending</span>
-                                    </div>
-
-                                    <div class="event-calendar-scroll">
-                                        <div class="event-calendar">
-                                            <div class="event-calendar__weekdays" aria-hidden="true">
-                                                <span class="event-calendar__weekday">Sun</span>
-                                                <span class="event-calendar__weekday">Mon</span>
-                                                <span class="event-calendar__weekday">Tue</span>
-                                                <span class="event-calendar__weekday">Wed</span>
-                                                <span class="event-calendar__weekday">Thu</span>
-                                                <span class="event-calendar__weekday">Fri</span>
-                                                <span class="event-calendar__weekday">Sat</span>
-                                            </div>
-                                            <div class="event-calendar__days" id="eventCalendarDays" aria-live="polite"></div>
-                                        </div>
-                                    </div>
-                                </section>
-
-                            </div>
+                            <section class="cal-grid-wrap" aria-label="Booking month view">
+                                <div class="cal-weekdays" aria-hidden="true">
+                                    <span class="cal-weekday">Sun</span>
+                                    <span class="cal-weekday">Mon</span>
+                                    <span class="cal-weekday">Tue</span>
+                                    <span class="cal-weekday">Wed</span>
+                                    <span class="cal-weekday">Thu</span>
+                                    <span class="cal-weekday">Fri</span>
+                                    <span class="cal-weekday">Sat</span>
+                                </div>
+                                <div class="cal-days" id="eventCalendarDays" aria-live="polite"></div>
+                            </section>
                         </section>
                     </section>
                 </main>
@@ -199,21 +200,20 @@ $scheduleEvents = array_map(static function (array $booking): array {
         </div>
     </div>
 
-    <div class="modal fade schedule-modal" id="scheduleBookingModal" tabindex="-1" aria-labelledby="scheduleBookingModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <div class="schedule-modal__heading">
-                        <h2 class="modal-title" id="scheduleBookingModalLabel">Schedule details</h2>
-                        <div class="schedule-modal__header-meta">
-                            <span class="schedule-day-panel__badge schedule-day-panel__badge--open" id="scheduleBookingModalBadge">Open</span>
-                            <p class="schedule-modal__summary" id="scheduleBookingModalSummary">0 events</p>
-                        </div>
+    <div class="modal fade booking-modal cal-day-modal" id="calDayModal" tabindex="-1" aria-labelledby="calDayModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content booking-modal__content">
+                <div class="modal-header booking-modal__header cal-day-modal__head">
+                    <div>
+                        <p class="cal-side-panel__eyebrow" id="calDayModalEyebrow">Selected Date</p>
+                        <h2 class="booking-modal__title" id="calDayModalTitle">Schedule</h2>
+                        <p class="cal-side-panel__sub" id="calDayModalSub">0 bookings scheduled</p>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
-                <div class="modal-body">
-                    <div class="schedule-modal__list" id="scheduleBookingModalList"></div>
+                <div class="modal-body booking-modal__body cal-day-modal__body" id="calDayModalList"></div>
+                <div class="modal-footer booking-modal__footer cal-day-modal__foot">
+                    <button class="action-btn action-btn--ghost" type="button" data-bs-dismiss="modal">Close</button>
                 </div>
             </div>
         </div>
@@ -225,26 +225,6 @@ $scheduleEvents = array_map(static function (array $booking): array {
     <script>
         window.EMARIOH_SCHEDULE_EVENTS = <?= json_encode($scheduleEvents, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;
     </script>
-    <script src="assets/js/pages/index.js?v=20260417c"></script>
-    <script src="assets/js/pages/admin-events.js?v=20260716c"></script>
+    <script src="assets/js/pages/admin-events.js?v=20261204d"></script>
 </body>
 </html>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

@@ -26,6 +26,7 @@ document.addEventListener("DOMContentLoaded", () => {
     initializeBookingDatePicker();
     initializeVenueOption();
     initializePackageSelector();
+    initializeAddonsSelector();
     initializeLiveSummary();
     initializeBookingSubmission();
     restoreBookingDraft();
@@ -47,7 +48,9 @@ function initializeBookingDatePicker() {
     }
 
     const today = startOfDay(new Date());
-    const minMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    const minBookableDate = getMinimumBookingDate(picker);
+    const minPrepDays = getMinimumBookingPrepDays(picker);
+    const minMonth = new Date(minBookableDate.getFullYear(), minBookableDate.getMonth(), 1);
     const blockedDates = new Set(
         (picker.dataset.bookedDates || "")
             .split(",")
@@ -59,8 +62,13 @@ function initializeBookingDatePicker() {
     let selectedDate = hiddenInput.value || "";
 
     if (selectedDate) {
-        const [year, month] = selectedDate.split("-").map(Number);
-        visibleMonth = new Date(year, month - 1, 1);
+        const parsedInitial = parseLocalDate(selectedDate);
+        if (!parsedInitial || parsedInitial < minBookableDate || blockedDates.has(selectedDate)) {
+            selectedDate = "";
+            hiddenInput.value = "";
+        } else {
+            visibleMonth = new Date(parsedInitial.getFullYear(), parsedInitial.getMonth(), 1);
+        }
     }
 
     updateTriggerLabel();
@@ -169,6 +177,8 @@ function initializeBookingDatePicker() {
             const dateValue = formatLocalDate(currentDate);
             const dayButton = document.createElement("button");
             const isPast = currentDate < today;
+            const isTooSoon = !isPast && currentDate < minBookableDate;
+            const isUnavailable = currentDate < minBookableDate;
             const isBooked = blockedDates.has(dateValue);
             const isSelected = selectedDate === dateValue;
             const isToday = dateValue === formatLocalDate(today);
@@ -178,9 +188,16 @@ function initializeBookingDatePicker() {
             dayButton.dataset.calendarDate = dateValue;
             dayButton.textContent = String(day);
 
-            if (isPast) {
+            if (isUnavailable) {
                 dayButton.classList.add("booking-date-picker__day--disabled");
                 dayButton.disabled = true;
+                if (isTooSoon) {
+                    dayButton.title = `Requires ${minPrepDays} full days of preparation before the event`;
+                    dayButton.setAttribute(
+                        "aria-label",
+                        `${formatDisplayDate(dateValue)} unavailable (requires ${minPrepDays} full days of preparation)`
+                    );
+                }
             }
 
             if (isBooked) {
@@ -214,7 +231,8 @@ function initializeBookingDatePicker() {
     }
 
     window.setBookingSelectedDate = (dateValue) => {
-        if (!dateValue) {
+        const parsedDate = dateValue ? parseLocalDate(dateValue) : null;
+        if (!dateValue || !parsedDate || parsedDate < minBookableDate || blockedDates.has(dateValue)) {
             selectedDate = "";
             hiddenInput.value = "";
             visibleMonth = new Date(minMonth);
@@ -226,8 +244,7 @@ function initializeBookingDatePicker() {
         }
         selectedDate = dateValue;
         hiddenInput.value = dateValue;
-        const [year, month] = dateValue.split("-").map(Number);
-        visibleMonth = new Date(year, month - 1, 1);
+        visibleMonth = new Date(parsedDate.getFullYear(), parsedDate.getMonth(), 1);
         picker.classList.add("is-filled");
         updateTriggerLabel();
         renderCalendar();
@@ -272,29 +289,19 @@ function initializeVenueOption() {
 }
 
 const DISH_CATALOG = {
-    noodles: {
-        id: "noodles",
-        name: "Noodles / Pasta",
-        icon: "🍝",
+    soup: {
+        id: "soup",
+        name: "Soup",
+        icon: "🍲",
         badge: "Choose 1",
         options: [
-            "Creamy Carbonara",
-            "Baked Macaroni",
-            "Filipino-Style Spaghetti",
-            "Pancit Canton Guisado",
-            "Sotanghon Guisado"
-        ]
-    },
-    vegetables: {
-        id: "vegetables",
-        name: "Vegetables / Salad",
-        icon: "🥗",
-        badge: "Choose 1",
-        options: [
-            "Buttered Mixed Vegetables",
-            "Special Chopsuey",
-            "Creamy Potato Salad",
-            "Caesar Salad with Croutons"
+            "Cream of Mushroom Soup",
+            "Chicken Corn Soup",
+            "Crab & Corn Soup",
+            "Chicken Tinola",
+            "Sinigang na Baboy",
+            "Sinigang na Salmon Belly",
+            "Sinigang na Hipon"
         ]
     },
     chicken: {
@@ -303,11 +310,13 @@ const DISH_CATALOG = {
         icon: "🍗",
         badge: "Choose 1",
         options: [
+            "Fried Chicken",
             "Buttered Chicken",
-            "Chicken Teriyaki",
-            "Chicken Cordon Bleu",
-            "Fried Chicken with Gravy",
-            "Chicken Pastel"
+            "Chicken Caldereta",
+            "Chicken Inasal",
+            "Chicken Adobo",
+            "Cordon Bleu",
+            "Szechuan Chicken"
         ]
     },
     pork: {
@@ -316,11 +325,16 @@ const DISH_CATALOG = {
         icon: "🥩",
         badge: "Choose 1",
         options: [
-            "Pork Hamonado",
-            "Sweet & Sour Pork",
-            "Roast Pork with Mushroom Gravy",
-            "Pork Menudo",
-            "Pork Spareribs BBQ"
+            "Crispy Kare Kare",
+            "Sizzling Pork Sisig",
+            "Sizzling Baby Backribs",
+            "Grilled Liempo",
+            "Pork Tapa",
+            "Lumpiang Shanghai",
+            "Lechon Kawali",
+            "Chicharon Bulaklak",
+            "Pork Caldereta",
+            "Crispy Pata"
         ]
     },
     fish: {
@@ -329,9 +343,53 @@ const DISH_CATALOG = {
         icon: "🐟",
         badge: "Choose 1",
         options: [
-            "Sweet & Sour Fish Fillet",
-            "Fish Fillet with Tartar Sauce",
-            "Fish Fillet in Lemon Butter Sauce"
+            "Sizzling Sweet & Sour Fish",
+            "Daing na Bangus",
+            "Sizzling Tuna"
+        ]
+    },
+    beef: {
+        id: "beef",
+        name: "Beef Dish",
+        icon: "🥩",
+        badge: "Choose 1",
+        options: [
+            "Bistek Tagalog",
+            "Beef Creamy Mushroom",
+            "Beef Salpicao"
+        ]
+    },
+    noodles: {
+        id: "noodles",
+        name: "Noodles / Pasta",
+        icon: "🍝",
+        badge: "Choose 1",
+        options: [
+            "Pancit Guisado",
+            "Bihon Guisado",
+            "Miki Bihon Guisado",
+            "Sotanghon Guisado",
+            "Special Lomi",
+            "Palabok",
+            "Pancit Sisig",
+            "Cheesy Spaghetti",
+            "Creamy Carbonara",
+            "Tapa Pasta",
+            "Sisig Pasta",
+            "Baked Mac",
+            "Lasagna"
+        ]
+    },
+    vegetables: {
+        id: "vegetables",
+        name: "Vegetable / Salad",
+        icon: "🥗",
+        badge: "Choose 1",
+        options: [
+            "Chopsuey",
+            "Mixed Veggies",
+            "Ensaladang Talong",
+            "Laing"
         ]
     },
     dessert: {
@@ -340,10 +398,19 @@ const DISH_CATALOG = {
         icon: "🍮",
         badge: "Choose 1",
         options: [
-            "Buko Pandan Salad",
-            "Creamy Fruit Salad",
-            "Mango Tapioca Float",
-            "Coffee Jelly"
+            "Leche Flan",
+            "Mango Graham Cake",
+            "Graham De Leche",
+            "Maja Blanca",
+            "Biko",
+            "Pichi Pichi",
+            "Sapin Sapin",
+            "Cassava Cake",
+            "Puto Cheese",
+            "Custard Cake",
+            "Chocomoist Cake",
+            "Dream Cake",
+            "Dulce De Leche Cake"
         ]
     },
     beverage: {
@@ -352,10 +419,14 @@ const DISH_CATALOG = {
         icon: "🍹",
         badge: "Choose 1",
         options: [
-            "House Red Iced Tea",
-            "Blue Lemonade",
+            "Iced Tea",
             "Cucumber Lemonade",
-            "Four Seasons Punch"
+            "Blue Lemonade",
+            "Pineapple",
+            "Four Seasons",
+            "Coke",
+            "Sprite",
+            "Royal"
         ]
     },
     beverage1: {
@@ -364,10 +435,14 @@ const DISH_CATALOG = {
         icon: "🍹",
         badge: "Choice 1",
         options: [
-            "House Red Iced Tea",
-            "Blue Lemonade",
+            "Iced Tea",
             "Cucumber Lemonade",
-            "Four Seasons Punch"
+            "Blue Lemonade",
+            "Pineapple",
+            "Four Seasons",
+            "Coke",
+            "Sprite",
+            "Royal"
         ]
     },
     beverage2: {
@@ -376,24 +451,32 @@ const DISH_CATALOG = {
         icon: "🍹",
         badge: "Choice 2",
         options: [
-            "Blue Lemonade",
-            "House Red Iced Tea",
             "Cucumber Lemonade",
-            "Four Seasons Punch"
+            "Iced Tea",
+            "Blue Lemonade",
+            "Pineapple",
+            "Four Seasons",
+            "Coke",
+            "Sprite",
+            "Royal"
         ]
     },
     beverages_multi: {
         id: "beverages_multi",
-        name: "Beverages",
+        name: "Beverages (Unlimited)",
         icon: "🍹",
         badge: "Choose 2",
         type: "multiselect",
         maxSelect: 2,
         options: [
-            "House Red Iced Tea",
+            "Iced Tea",
             "Cucumber Lemonade",
             "Blue Lemonade",
-            "Four Seasons Punch"
+            "Pineapple",
+            "Four Seasons",
+            "Coke",
+            "Sprite",
+            "Royal"
         ]
     }
 };
@@ -409,6 +492,10 @@ function getActiveDishCourses(pkg) {
     const inclusionsJoined = inclusions.join(" | ").toLowerCase();
     const courses = [];
 
+    if (inclusionsJoined.includes("soup")) {
+        courses.push(DISH_CATALOG.soup);
+    }
+
     if (inclusionsJoined.includes("chicken") || inclusionsJoined.includes("main dish")) {
         courses.push(DISH_CATALOG.chicken);
     }
@@ -419,6 +506,10 @@ function getActiveDishCourses(pkg) {
 
     if (inclusionsJoined.includes("fish")) {
         courses.push(DISH_CATALOG.fish);
+    }
+
+    if (inclusionsJoined.includes("beef")) {
+        courses.push(DISH_CATALOG.beef);
     }
 
     if (inclusionsJoined.includes("noodle") || inclusionsJoined.includes("pasta")) {
@@ -433,7 +524,11 @@ function getActiveDishCourses(pkg) {
         courses.push(DISH_CATALOG.dessert);
     }
 
-    if (inclusionsJoined.includes("2 kinds of beverage") || inclusionsJoined.includes("two beverage")) {
+    if (
+        inclusionsJoined.includes("2 kinds of beverage")
+        || inclusionsJoined.includes("two kinds of beverage")
+        || inclusionsJoined.includes("two beverage")
+    ) {
         courses.push(DISH_CATALOG.beverages_multi);
     } else if (inclusionsJoined.includes("beverage") || inclusionsJoined.includes("drink")) {
         courses.push(DISH_CATALOG.beverage);
@@ -482,8 +577,9 @@ function formatInclusionWithChoice(itemText) {
 
     if (lower.includes("vegetables, soup, dessert")) {
         const veg = selectedDishChoices.vegetables ? `Vegetables: <strong>${selectedDishChoices.vegetables}</strong>` : "Vegetables";
+        const soup = selectedDishChoices.soup ? `Soup: <strong>${selectedDishChoices.soup}</strong>` : "Soup";
         const des = selectedDishChoices.dessert ? `Dessert: <strong>${selectedDishChoices.dessert}</strong>` : "Dessert";
-        return `${veg}, Soup, ${des}`;
+        return `${veg}, ${soup}, ${des}`;
     }
 
     if (lower.includes("one (1) round choice of beverage") || lower.includes("round choice of beverage")) {
@@ -492,15 +588,20 @@ function formatInclusionWithChoice(itemText) {
         return `Beverage: <strong>${bev}</strong> (Unlimited Rice, Water & Ice)`;
     }
 
-    if (lower.includes("2 kinds of beverage") || lower.includes("two beverage")) {
+    if (
+        lower.includes("2 kinds of beverage")
+        || lower.includes("two kinds of beverage")
+        || lower.includes("two beverage")
+    ) {
         const multi = Array.isArray(selectedDishChoices.beverages_multi) ? selectedDishChoices.beverages_multi : [];
+        const unlimitedSuffix = lower.includes("unlimited") ? " (Unlimited)" : "";
         if (multi.length >= 2) {
-            return `2 Beverages: <strong>${multi[0]}</strong> & <strong>${multi[1]}</strong>`;
+            return `2 Beverages${unlimitedSuffix}: <strong>${multi[0]}</strong> & <strong>${multi[1]}</strong>`;
         }
         if (multi.length === 1) {
-            return `2 Beverages: <strong>${multi[0]}</strong> & <span class="text-muted">(1 more to select)</span>`;
+            return `2 Beverages${unlimitedSuffix}: <strong>${multi[0]}</strong> & <span class="text-muted">(1 more to select)</span>`;
         }
-        return `2 Kinds of Beverage <span class="text-muted">(Please select 2)</span>`;
+        return `${itemText} <span class="text-muted">(Please select 2)</span>`;
     }
 
     if (lower.includes("noodle") || lower.includes("pasta")) {
@@ -511,7 +612,13 @@ function formatInclusionWithChoice(itemText) {
 
     if (lower.includes("vegetable") || lower.includes("salad")) {
         if (selectedDishChoices.vegetables) {
-            return `Vegetables / Salad: <strong>${selectedDishChoices.vegetables}</strong>`;
+            return `Vegetable / Salad: <strong>${selectedDishChoices.vegetables}</strong>`;
+        }
+    }
+
+    if (lower === "soup" || lower.startsWith("soup (")) {
+        if (selectedDishChoices.soup) {
+            return `Soup: <strong>${selectedDishChoices.soup}</strong>`;
         }
     }
 
@@ -530,6 +637,12 @@ function formatInclusionWithChoice(itemText) {
     if (lower === "fish" || lower.startsWith("fish (") || lower.startsWith("fish dish")) {
         if (selectedDishChoices.fish) {
             return `Fish: <strong>${selectedDishChoices.fish}</strong>`;
+        }
+    }
+
+    if (lower === "beef" || lower.startsWith("beef (") || lower.startsWith("beef dish")) {
+        if (selectedDishChoices.beef) {
+            return `Beef: <strong>${selectedDishChoices.beef}</strong>`;
         }
     }
 
@@ -775,14 +888,23 @@ function initializePackageSelector() {
     const summaryTags = document.getElementById("packageSummaryTags");
     const summaryInclusions = document.getElementById("packageSummaryInclusions");
     const inclusionsCount = document.getElementById("packageInclusionsCount");
+    const startTimeField = document.getElementById("startTimeField");
+    const guestCountField = document.getElementById("guestCountField");
     const guestCountInput = document.getElementById("guestCount");
     const guestCountHint = document.getElementById("guestCountHint");
-    const eventTypeSelect = document.getElementById("eventType");
     const catalogApi = window.EmariohPackageCatalog;
     const hasSummary = Boolean(summaryMeta && summaryBadge && summaryTitle && summaryDescription && summaryTags);
+    let lastManualGuestCount = guestCountInput?.value || "";
 
     const validateGuestCount = () => {
         if (!guestCountInput) {
+            return true;
+        }
+        if (categorySelect?.value === "celebration") {
+            if (guestCountHint) {
+                guestCountHint.textContent = "Minimum of 50 guests required.";
+                guestCountHint.className = "booking-field__hint";
+            }
             return true;
         }
         const val = Number.parseInt(guestCountInput.value, 10);
@@ -808,8 +930,14 @@ function initializePackageSelector() {
     };
 
     if (guestCountInput) {
-        guestCountInput.addEventListener("input", validateGuestCount);
-        guestCountInput.addEventListener("change", validateGuestCount);
+        const recordManualGuestCount = () => {
+            if (categorySelect?.value !== "celebration" && guestCountInput.dataset.fixedByPackage !== "1") {
+                lastManualGuestCount = guestCountInput.value;
+            }
+            validateGuestCount();
+        };
+        guestCountInput.addEventListener("input", recordManualGuestCount);
+        guestCountInput.addEventListener("change", recordManualGuestCount);
         guestCountInput.addEventListener("invalid", (event) => {
             event.preventDefault();
         });
@@ -832,15 +960,6 @@ function initializePackageSelector() {
     if (!catalogApi || !categorySelect || !optionSelect) {
         return;
     }
-
-    const eventTypeCategoryMap = {
-        Wedding: "celebration",
-        Birthday: "celebration",
-        "Corporate Event": "per-head",
-        Debut: "celebration",
-        Anniversary: "celebration",
-        "Social Gathering / Reunion": "per-head"
-    };
 
     const renderTags = (tags) => {
         if (!summaryTags) {
@@ -903,17 +1022,79 @@ function initializePackageSelector() {
         }
 
         const previousGroup = categorySelect.value;
-        categorySelect.innerHTML = availableGroups.map((group) => {
+        const placeholderMarkup = '<option value="" disabled selected>Select package category</option>';
+        categorySelect.innerHTML = placeholderMarkup + availableGroups.map((group) => {
             const groupMeta = catalogApi.GROUPS[group];
             return `<option value="${group}">${groupMeta.label}</option>`;
         }).join("");
         categorySelect.disabled = false;
-        optionSelect.disabled = false;
-        categorySelect.value = availableGroups.includes(previousGroup) ? previousGroup : availableGroups[0];
+        categorySelect.value = availableGroups.includes(previousGroup) ? previousGroup : "";
+        optionSelect.disabled = !categorySelect.value;
         return true;
     };
 
+    const syncGuestCountMode = () => {
+        const category = categorySelect.value;
+        const isCelebration = category === "celebration";
+        const packageOptionHint = document.getElementById("packageOptionHint");
+        const scheduleStepSubtitle = document.getElementById("scheduleStepSubtitle");
+
+        if (guestCountField) {
+            guestCountField.hidden = isCelebration;
+        }
+        if (startTimeField) {
+            startTimeField.classList.toggle("booking-field--full", isCelebration);
+        }
+        if (scheduleStepSubtitle) {
+            scheduleStepSubtitle.textContent = isCelebration
+                ? "Choose your event type, date, start time, and location."
+                : "Choose your event type, date, start time, estimated guests, and location.";
+        }
+
+        const { selectedPackage, selectedTier } = getSelectedPackageState();
+        const fixedPax = parseTierGuestCount(selectedTier?.label || selectedPackage?.guestLabel || "") || 50;
+
+        if (packageOptionHint) {
+            if (!category) {
+                packageOptionHint.textContent = "Select a package category first to view available packages.";
+            } else if (!optionSelect.value) {
+                packageOptionHint.textContent = isCelebration
+                    ? "Select a fixed-guest celebration package above."
+                    : "Select a per-head package above (minimum of 50 persons).";
+            } else if (isCelebration) {
+                packageOptionHint.textContent = `Fixed for ${fixedPax} guests • Full celebration setup & styling included.`;
+            } else {
+                packageOptionHint.textContent = "Minimum of 50 persons • Enter your exact guest count in Step 02.";
+            }
+        }
+
+        if (!guestCountInput) {
+            return;
+        }
+
+        if (isCelebration) {
+            if (guestCountInput.dataset.fixedByPackage !== "1") {
+                lastManualGuestCount = guestCountInput.value;
+            }
+            guestCountInput.dataset.fixedByPackage = "1";
+            guestCountInput.required = false;
+            guestCountInput.classList.remove("is-invalid");
+            guestCountInput.value = String(fixedPax);
+        } else {
+            guestCountInput.required = true;
+            if (guestCountInput.dataset.fixedByPackage === "1") {
+                delete guestCountInput.dataset.fixedByPackage;
+                guestCountInput.value = lastManualGuestCount;
+            }
+        }
+
+        if (typeof window.syncBookingLiveSummary === "function") {
+            window.syncBookingLiveSummary();
+        }
+    };
+
     const updateSummary = () => {
+        syncGuestCountMode();
         const selectorCard = document.getElementById("bookingDishSelectorCard");
         const dishGrid = document.getElementById("bookingDishGrid");
 
@@ -927,8 +1108,10 @@ function initializePackageSelector() {
             if (hasSummary) {
                 summaryMeta.textContent = "Select Package";
                 summaryBadge.textContent = "Required";
-                summaryTitle.textContent = "Choose a package option";
-                summaryDescription.textContent = "Please choose a package option above to configure menu and dish choices.";
+                summaryTitle.textContent = categorySelect.value ? "Choose a package option" : "Choose a package category";
+                summaryDescription.textContent = categorySelect.value
+                    ? "Please choose a package option above to configure menu and dish choices."
+                    : "Please choose a package category and option above to configure menu and dish choices.";
                 renderTags([]);
             }
             if (summaryInclusions) {
@@ -943,7 +1126,11 @@ function initializePackageSelector() {
             const modalDownPayment = document.getElementById("modalPreviewDownPaymentInfo");
             const modalTotal = document.getElementById("modalPreviewTotalEstimate");
             const modalCountBadge = document.getElementById("modalInclusionsCountBadge");
-            if (modalMeta) modalMeta.textContent = "Per-head";
+            if (modalMeta) {
+                modalMeta.textContent = categorySelect.value === "celebration"
+                    ? "Celebration"
+                    : (categorySelect.value === "per-head" ? "Per-head" : "Package");
+            }
             if (modalTitle) modalTitle.textContent = "No package selected";
             if (modalRate) modalRate.textContent = "—";
             if (modalDownPayment) modalDownPayment.innerHTML = '<i class="bi bi-info-circle text-secondary me-1"></i> Please select a package';
@@ -1066,14 +1253,12 @@ function initializePackageSelector() {
         renderDishSelectors(selectedPackage);
     };
 
-    const populateOptions = (preserveValue = false, autoSelect = true) => {
+    const populateOptions = (preserveValue = false, autoSelect = false) => {
         if (!syncCategoryOptions()) {
             return;
         }
 
         const category = categorySelect.value;
-        const options = catalogApi.getActivePackages(category);
-        const optionSelections = options.flatMap((item) => catalogApi.getPackageOptionSelections(item));
         const previousValue = preserveValue ? optionSelect.value : "";
 
         optionSelect.innerHTML = "";
@@ -1081,10 +1266,21 @@ function initializePackageSelector() {
         // Add default placeholder option
         const placeholderOption = document.createElement("option");
         placeholderOption.value = "";
-        placeholderOption.textContent = "-- Select a Package Option --";
+        placeholderOption.textContent = "Select package option";
         placeholderOption.disabled = true;
         placeholderOption.selected = true;
         optionSelect.appendChild(placeholderOption);
+
+        if (!category) {
+            optionSelect.disabled = true;
+            optionSelect.value = "";
+            updateSummary();
+            return;
+        }
+
+        optionSelect.disabled = false;
+        const options = catalogApi.getActivePackages(category);
+        const optionSelections = options.flatMap((item) => catalogApi.getPackageOptionSelections(item));
 
         optionSelections.forEach((selection) => {
             const option = document.createElement("option");
@@ -1110,7 +1306,7 @@ function initializePackageSelector() {
             placeholderOption.selected = false;
             optionSelect.value = matchedSelection.value;
         } else if (autoSelect && optionSelections.length > 0) {
-            // Smart auto-select: choose signature buffet (All Occasions 600 / Head) if available, or first available package
+            // Smart auto-select: choose signature buffet (All Occasions 1,000 / Head) if available, or first available package
             const preferred = optionSelections.find((s) => s.packageId === "signature-buffet-package") || optionSelections[0];
             placeholderOption.selected = false;
             optionSelect.value = preferred.value;
@@ -1123,11 +1319,12 @@ function initializePackageSelector() {
     };
 
     window.resetPackageSelection = () => {
+        categorySelect.value = "";
         populateOptions(false, false);
     };
 
     categorySelect.addEventListener("change", () => {
-        populateOptions();
+        populateOptions(false, false);
     });
 
     optionSelect.addEventListener("change", updateSummary);
@@ -1136,24 +1333,7 @@ function initializePackageSelector() {
         guestCountInput.addEventListener("change", updateSummary);
     }
 
-    if (eventTypeSelect) {
-        const syncCategoryFromEvent = () => {
-            const nextCategory = eventTypeCategoryMap[eventTypeSelect.value];
-            const availableGroups = getAvailableGroups();
-
-            if (!nextCategory || !availableGroups.includes(nextCategory) || categorySelect.value === nextCategory) {
-                return;
-            }
-
-            categorySelect.value = nextCategory;
-            populateOptions(true);
-        };
-
-        eventTypeSelect.addEventListener("change", syncCategoryFromEvent);
-        syncCategoryFromEvent();
-    }
-
-    populateOptions(true);
+    populateOptions(true, false);
 }
 
 let bookingConfirmedFromModal = false;
@@ -1347,6 +1527,49 @@ function startOfDay(date) {
     return normalized;
 }
 
+function parseLocalDate(dateValue) {
+    const raw = String(dateValue || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+        return null;
+    }
+    const [year, month, day] = raw.split("-").map(Number);
+    const parsed = new Date(year, month - 1, day);
+    if (
+        Number.isNaN(parsed.getTime())
+        || parsed.getFullYear() !== year
+        || parsed.getMonth() !== month - 1
+        || parsed.getDate() !== day
+    ) {
+        return null;
+    }
+    parsed.setHours(0, 0, 0, 0);
+    return parsed;
+}
+
+function getMinimumBookingPrepDays(pickerElement) {
+    const configured = Number.parseInt(pickerElement?.dataset?.prepDays || "3", 10);
+    return !Number.isNaN(configured) && configured > 0 ? configured : 3;
+}
+
+function getMinimumBookingLeadDays(pickerElement) {
+    const configured = Number.parseInt(pickerElement?.dataset?.minLeadDays || "", 10);
+    if (!Number.isNaN(configured) && configured > 0) {
+        return configured;
+    }
+    return getMinimumBookingPrepDays(pickerElement) + 1;
+}
+
+function getMinimumBookingDate(pickerElement) {
+    const serverMin = parseLocalDate(pickerElement?.dataset?.minDate || "");
+    if (serverMin) {
+        return serverMin;
+    }
+    const leadDays = getMinimumBookingLeadDays(pickerElement);
+    const fallback = startOfDay(new Date());
+    fallback.setDate(fallback.getDate() + leadDays);
+    return fallback;
+}
+
 function formatLocalDate(date) {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -1516,6 +1739,53 @@ function highlightInvalidField(field, submitFeedback, message) {
     }
 }
 
+function getSelectedRequestedAddons() {
+    return Array.from(document.querySelectorAll('input[name="requestedAddons[]"]:checked'))
+        .map((input) => ({
+            key: String(input.value || "").trim(),
+            label: String(input.dataset.addonLabel || input.value || "").trim()
+        }))
+        .filter((item) => item.key !== "");
+}
+
+function syncRequestedAddonsUI() {
+    const selected = getSelectedRequestedAddons();
+    const badge = document.getElementById("bookingAddonsCountBadge");
+    if (badge) {
+        badge.textContent = selected.length === 1 ? "1 Selected" : `${selected.length} Selected`;
+        badge.classList.toggle("is-active", selected.length > 0);
+    }
+
+    const modalSection = document.getElementById("modalPreviewAddonsSection");
+    const modalList = document.getElementById("modalPreviewAddonsList");
+    if (modalSection && modalList) {
+        if (selected.length === 0) {
+            modalSection.hidden = true;
+            modalList.innerHTML = "";
+        } else {
+            modalSection.hidden = false;
+            modalList.innerHTML = selected
+                .map((item) => `<span class="booking-modal-addon-chip"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>${item.label.replace(/</g, "&lt;")}</span>`)
+                .join("");
+        }
+    }
+}
+
+function initializeAddonsSelector() {
+    const checkboxes = document.querySelectorAll('input[name="requestedAddons[]"]');
+    if (!checkboxes.length) {
+        return;
+    }
+
+    checkboxes.forEach((checkbox) => {
+        checkbox.addEventListener("change", () => {
+            syncRequestedAddonsUI();
+        });
+    });
+
+    syncRequestedAddonsUI();
+}
+
 function collectBookingPayload(submitFeedback) {
     const eventTypeField = document.getElementById("eventType");
     const eventDateField = document.getElementById("eventDate");
@@ -1534,6 +1804,61 @@ function collectBookingPayload(submitFeedback) {
     const usingOwnVenue = selectedVenueOption === "own";
     const eventTypeOtherInput = document.getElementById("eventTypeOther");
     const catalogApi = window.EmariohPackageCatalog;
+
+    if (!packageCategoryField?.value) {
+        highlightInvalidField(
+            packageCategoryField,
+            submitFeedback,
+            "Please select a package category before submitting your request."
+        );
+        return null;
+    }
+
+    if (!packageOptionField?.value) {
+        highlightInvalidField(
+            packageOptionField,
+            submitFeedback,
+            "Please choose a package option before submitting your request."
+        );
+        return null;
+    }
+
+    const selectedOption = packageOptionField.options[packageOptionField.selectedIndex] || null;
+    const selectionValue = packageOptionField.value;
+    const selectionDetails = catalogApi?.parsePackageSelectionValue
+        ? catalogApi.parsePackageSelectionValue(selectionValue)
+        : { packageId: selectionValue, tierLabel: "" };
+    const packageItem = catalogApi?.getPackageById
+        ? catalogApi.getPackageById(selectionDetails.packageId || selectionValue)
+        : null;
+    const selectedTier = catalogApi?.getPackagePricingTier
+        ? catalogApi.getPackagePricingTier(packageItem, selectionDetails.tierLabel)
+        : null;
+    const selectedDownPaymentAmount = catalogApi?.getPackageDownPaymentAmount
+        ? catalogApi.getPackageDownPaymentAmount(packageItem, selectedTier?.label || selectionDetails.tierLabel || "")
+        : String(packageItem?.downPaymentAmount || "").trim();
+
+    if (packageItem) {
+        const activeCourses = getActiveDishCourses(packageItem);
+        const multiCourse = activeCourses.find((c) => c.type === "multiselect");
+        if (multiCourse) {
+            const multiPicks = Array.isArray(selectedDishChoices[multiCourse.id]) ? selectedDishChoices[multiCourse.id] : [];
+            const requiredCount = multiCourse.maxSelect || 2;
+            if (multiPicks.length < requiredCount) {
+                const btn = document.getElementById(`dishSelect_${multiCourse.id}`);
+                highlightInvalidField(
+                    btn,
+                    submitFeedback,
+                    `Please select ${requiredCount} beverages for your package.`
+                );
+                if (btn && !btn.classList.contains("is-open")) {
+                    btn.click();
+                }
+                return null;
+            }
+        }
+    }
+
     let resolvedEventType = eventTypeField?.value.trim() || "";
 
     if (!resolvedEventType) {
@@ -1567,6 +1892,19 @@ function collectBookingPayload(submitFeedback) {
         return null;
     }
 
+    const eventDatePickerEl = document.getElementById("eventDatePicker");
+    const minBookableDate = getMinimumBookingDate(eventDatePickerEl);
+    const minPrepDays = getMinimumBookingPrepDays(eventDatePickerEl);
+    const selectedEventDate = parseLocalDate(eventDateField.value);
+    if (!selectedEventDate || selectedEventDate < minBookableDate) {
+        highlightInvalidField(
+            eventDateTrigger,
+            submitFeedback,
+            `Events require at least ${minPrepDays} full days of preparation before the event date.`
+        );
+        return null;
+    }
+
     if (!eventTimeField?.value.trim()) {
         highlightInvalidField(
             eventTimeField,
@@ -1576,9 +1914,10 @@ function collectBookingPayload(submitFeedback) {
         return null;
     }
 
+    const isCelebrationCategory = packageCategoryField?.value === "celebration";
     const guestCountHint = document.getElementById("guestCountHint");
     const parsedGuestCount = Number.parseInt(guestCountField?.value, 10) || 0;
-    if (!guestCountField?.value.trim() || parsedGuestCount < 50) {
+    if (!isCelebrationCategory && (!guestCountField?.value.trim() || parsedGuestCount < 50)) {
         if (guestCountHint) {
             guestCountHint.textContent = "⚠️ Minimum of 50 guests is required for catering packages.";
             guestCountHint.className = "booking-guest-count-feedback";
@@ -1596,15 +1935,6 @@ function collectBookingPayload(submitFeedback) {
             venueField,
             submitFeedback,
             "Please provide the venue or event location before submitting."
-        );
-        return null;
-    }
-
-    if (!packageCategoryField?.value || !packageOptionField?.value) {
-        highlightInvalidField(
-            packageOptionField,
-            submitFeedback,
-            "Please choose a package before submitting your request."
         );
         return null;
     }
@@ -1627,53 +1957,21 @@ function collectBookingPayload(submitFeedback) {
         return null;
     }
 
-    const selectedOption = packageOptionField.options[packageOptionField.selectedIndex] || null;
-    const selectionValue = packageOptionField.value;
-    const selectionDetails = catalogApi?.parsePackageSelectionValue
-        ? catalogApi.parsePackageSelectionValue(selectionValue)
-        : { packageId: selectionValue, tierLabel: "" };
-    const packageItem = catalogApi?.getPackageById
-        ? catalogApi.getPackageById(selectionDetails.packageId || selectionValue)
-        : null;
-    const selectedTier = catalogApi?.getPackagePricingTier
-        ? catalogApi.getPackagePricingTier(packageItem, selectionDetails.tierLabel)
-        : null;
-    const selectedDownPaymentAmount = catalogApi?.getPackageDownPaymentAmount
-        ? catalogApi.getPackageDownPaymentAmount(packageItem, selectedTier?.label || selectionDetails.tierLabel || "")
-        : String(packageItem?.downPaymentAmount || "").trim();
-    if (packageItem) {
-        const activeCourses = getActiveDishCourses(packageItem);
-        const multiCourse = activeCourses.find((c) => c.type === "multiselect");
-        if (multiCourse) {
-            const multiPicks = Array.isArray(selectedDishChoices[multiCourse.id]) ? selectedDishChoices[multiCourse.id] : [];
-            const requiredCount = multiCourse.maxSelect || 2;
-            if (multiPicks.length < requiredCount) {
-                const btn = document.getElementById(`dishSelect_${multiCourse.id}`);
-                highlightInvalidField(
-                    btn,
-                    submitFeedback,
-                    `Please select ${requiredCount} beverages for your package.`
-                );
-                if (btn && !btn.classList.contains("is-open")) {
-                    btn.click();
-                }
-                return null;
-            }
-        }
-    }
-
     const dishesSummaryText = getSelectedDishesSummaryText(packageItem);
     const mergedNotes = buildMergedBookingNotes(
         dishesSummaryText,
         eventNotesField?.value || "",
         bookingNotesField?.value || ""
     );
+    const resolvedGuestCount = isCelebrationCategory
+        ? (parseTierGuestCount(selectedTier?.label || selectionDetails.tierLabel || packageItem?.guestLabel || "") || 50)
+        : (Number.parseInt(guestCountField?.value, 10) || 0);
 
     return {
         event_type: resolvedEventType,
         event_date: eventDateField.value,
         event_time: eventTimeField.value,
-        guest_count: Number.parseInt(guestCountField.value, 10) || 0,
+        guest_count: resolvedGuestCount,
         venue_option: selectedVenueOption,
         venue_name: usingOwnVenue ? venueField.value.trim() : "Emarioh In-House Venue",
         package_category_value: packageCategoryField.value,
@@ -1686,8 +1984,18 @@ function collectBookingPayload(submitFeedback) {
         primary_contact: primaryContactField.value.trim(),
         primary_mobile: primaryMobileField.value.trim(),
         alternate_contact: alternateContactField?.value.trim() || "",
-        event_notes: mergedNotes
+        event_notes: mergedNotes,
+        requested_addons: getSelectedRequestedAddons().map((item) => item.key)
     };
+}
+
+function parseTierGuestCount(tierLabel) {
+    const match = String(tierLabel || "").match(/(\d{1,4})/);
+    if (!match) {
+        return 0;
+    }
+    const count = Number.parseInt(match[1], 10);
+    return !Number.isNaN(count) && count > 0 ? count : 0;
 }
 
 function buildMergedBookingNotes(dishesText, eventNotes, bookingNotes) {
@@ -1893,6 +2201,7 @@ function saveBookingDraft() {
             packageCategory: packageCategoryField?.value || "",
             packageOption: packageOptionField?.value || "",
             dishChoices: { ...selectedDishChoices },
+            requestedAddons: getSelectedRequestedAddons().map((item) => item.key),
             primaryContact: primaryContactField?.value || "",
             primaryMobile: primaryMobileField?.value || "",
             alternateContact: alternateContactField?.value || "",
@@ -1909,7 +2218,38 @@ function restoreBookingDraft() {
         const draft = JSON.parse(raw);
         if (!draft) return;
 
-        // Restore Event Type
+        // Restore Dish Choices first so renderDishSelectors reflects saved selections
+        if (draft.dishChoices && typeof draft.dishChoices === "object") {
+            Object.assign(selectedDishChoices, draft.dishChoices);
+        }
+
+        if (Array.isArray(draft.requestedAddons)) {
+            const savedSet = new Set(draft.requestedAddons.map((val) => String(val || "").trim()));
+            document.querySelectorAll('input[name="requestedAddons[]"]').forEach((checkbox) => {
+                checkbox.checked = savedSet.has(checkbox.value);
+            });
+            syncRequestedAddonsUI();
+        }
+
+        // Restore Step 01: Package Category & Option
+        const packageCategoryField = document.getElementById("packageCategory");
+        const packageOptionField = document.getElementById("packageOption");
+        if (draft.packageCategory && packageCategoryField) {
+            const hasCategoryOption = Array.from(packageCategoryField.options).some((opt) => opt.value === draft.packageCategory);
+            if (hasCategoryOption) {
+                packageCategoryField.value = draft.packageCategory;
+                packageCategoryField.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+        }
+        if (draft.packageOption && packageOptionField && !packageOptionField.disabled) {
+            const hasPackageOption = Array.from(packageOptionField.options).some((opt) => opt.value === draft.packageOption);
+            if (hasPackageOption) {
+                packageOptionField.value = draft.packageOption;
+                packageOptionField.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+        }
+
+        // Restore Step 02: Event Type, Date, Time, Guest Count, Venue
         const eventTypeSelect = document.getElementById("eventType");
         const eventTypeOtherInput = document.getElementById("eventTypeOther");
         const eventTypeOtherGroup = document.getElementById("eventTypeOtherGroup");
@@ -1927,25 +2267,21 @@ function restoreBookingDraft() {
             }
         }
 
-        // Restore Date
         if (draft.eventDate && typeof window.setBookingSelectedDate === "function") {
             window.setBookingSelectedDate(draft.eventDate);
         }
 
-        // Restore Time
         const eventTimeField = document.getElementById("eventTime");
         if (draft.eventTime && eventTimeField) {
             eventTimeField.value = draft.eventTime;
         }
 
-        // Restore Guest Count
         const guestCountField = document.getElementById("guestCount");
-        if (draft.guestCount && guestCountField) {
+        if (draft.guestCount && guestCountField && packageCategoryField?.value !== "celebration") {
             guestCountField.value = draft.guestCount;
             guestCountField.dispatchEvent(new Event("input", { bubbles: true }));
         }
 
-        // Restore Venue
         if (draft.venueOption) {
             const venueRadio = document.querySelector(`input[name="venueOption"][value="${draft.venueOption}"]`);
             if (venueRadio) {
@@ -1956,29 +2292,6 @@ function restoreBookingDraft() {
         const venueField = document.getElementById("venue");
         if (draft.venue && venueField) {
             venueField.value = draft.venue;
-        }
-
-        // Restore Package Category & Option
-        const packageCategoryField = document.getElementById("packageCategory");
-        const packageOptionField = document.getElementById("packageOption");
-        if (draft.packageCategory && packageCategoryField) {
-            packageCategoryField.value = draft.packageCategory;
-            packageCategoryField.dispatchEvent(new Event("change", { bubbles: true }));
-        }
-        if (draft.packageOption && packageOptionField) {
-            packageOptionField.value = draft.packageOption;
-            packageOptionField.dispatchEvent(new Event("change", { bubbles: true }));
-        }
-
-        // Restore Dish Choices
-        if (draft.dishChoices && typeof draft.dishChoices === "object") {
-            Object.assign(selectedDishChoices, draft.dishChoices);
-            Object.keys(draft.dishChoices).forEach((courseId) => {
-                const select = document.getElementById(`dishSelect_${courseId}`);
-                if (select) {
-                    select.value = draft.dishChoices[courseId];
-                }
-            });
         }
 
         // Restore Contacts & Notes
@@ -2048,10 +2361,15 @@ function clearAllBookingFields() {
         eventTimeField.dispatchEvent(new Event("change", { bubbles: true }));
     }
 
-    // 4. Reset Guest Count
+    // 4. Reset Guest Count & Package Category
+    const packageCategoryField = document.getElementById("packageCategory");
+    if (packageCategoryField) {
+        packageCategoryField.value = "";
+    }
     const guestCountInput = document.getElementById("guestCount");
     const guestCountHint = document.getElementById("guestCountHint");
     if (guestCountInput) {
+        delete guestCountInput.dataset.fixedByPackage;
         guestCountInput.value = "";
         guestCountInput.dispatchEvent(new Event("input", { bubbles: true }));
     }
@@ -2071,18 +2389,20 @@ function clearAllBookingFields() {
         venueField.value = "";
     }
 
-    // 6. Reset Package Category & Option
-    const packageCategoryField = document.getElementById("packageCategory");
-    if (packageCategoryField) {
-        packageCategoryField.value = "per-head";
-    }
-    if (typeof window.resetPackageSelection === "function") {
-        window.resetPackageSelection();
-    }
-
-    // Clear dish choices
+    // Clear dish choices before resetting package selection
     for (const key in selectedDishChoices) {
         delete selectedDishChoices[key];
+    }
+
+    // Clear requested add-ons
+    document.querySelectorAll('input[name="requestedAddons[]"]').forEach((checkbox) => {
+        checkbox.checked = false;
+    });
+    syncRequestedAddonsUI();
+
+    // 6. Reset Package Option
+    if (typeof window.resetPackageSelection === "function") {
+        window.resetPackageSelection();
     }
 
     // 7. Reset Contacts & Notes
