@@ -35,20 +35,6 @@ $createdAtTs = (int) ($currentUser['created_at'] ?? 0);
 $lastLoginTs = (int) ($currentUser['last_login_at'] ?? 0);
 $memberSinceLabel = $createdAtTs > 0 ? date('M j, Y', $createdAtTs) : 'Active Client';
 $lastLoginLabel = $lastLoginTs > 0 ? date('M j, Y · g:i A', $lastLoginTs) : 'Current session';
-
-$rememberCountStmt = $db->prepare('
-    SELECT COUNT(*)
-    FROM remember_tokens
-    WHERE user_id = :user_id AND expires_at >= :now
-');
-$rememberCountStmt->execute([
-    ':user_id' => (int) ($currentUser['id'] ?? 0),
-    ':now' => time(),
-]);
-$activeRememberedCount = (int) $rememberCountStmt->fetchColumn();
-$rememberedDevicesLabel = $activeRememberedCount === 0
-    ? 'No saved devices'
-    : ($activeRememberedCount === 1 ? '1 saved device' : $activeRememberedCount . ' saved devices');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -59,7 +45,7 @@ $rememberedDevicesLabel = $activeRememberedCount === 0
     <?= emarioh_render_vendor_head_assets(); ?>
     <link rel="stylesheet" href="assets/css/index.css?v=20260410f">
     <link rel="stylesheet" href="assets/css/pages/admin-settings.css?v=20260418w">
-    <link rel="stylesheet" href="assets/css/pages/client-preferences.css?v=20261217b">
+    <link rel="stylesheet" href="assets/css/pages/client-preferences.css?v=20261217c">
     <link rel="stylesheet" href="assets/css/client-sidebar-parity.css?v=20261119b">
 </head>
 <body class="dashboard-page admin-settings-page client-dashboard-page client-settings-page" data-auth-guard="client">
@@ -130,7 +116,7 @@ $rememberedDevicesLabel = $activeRememberedCount === 0
                             </div>
                         </div>
                         <div class="settings-profile-hub__grid">
-                            <a class="settings-profile-shortcut" href="#clientAccountOverview" data-client-settings-open data-target-section="profile-details">
+                            <a class="settings-profile-shortcut" href="client-preferences.php#clientAccountOverview" data-client-settings-open data-target-section="profile-details" data-target-hash="#clientAccountOverview">
                                 <span class="settings-profile-shortcut__content">
                                     <span class="settings-profile-shortcut__icon" aria-hidden="true"><i class="bi bi-person-badge"></i></span>
                                     <span class="settings-profile-shortcut__copy">
@@ -140,7 +126,7 @@ $rememberedDevicesLabel = $activeRememberedCount === 0
                                 </span>
                                 <span class="settings-profile-shortcut__chevron" aria-hidden="true"><i class="bi bi-chevron-right"></i></span>
                             </a>
-                            <a class="settings-profile-shortcut" href="#clientSecurityPanel" data-client-settings-open data-target-section="password-security">
+                            <a class="settings-profile-shortcut" href="client-preferences.php#clientSecurityPanel" data-client-settings-open data-target-section="password-security" data-target-hash="#clientSecurityPanel">
                                 <span class="settings-profile-shortcut__content">
                                     <span class="settings-profile-shortcut__icon" aria-hidden="true"><i class="bi bi-shield-lock"></i></span>
                                     <span class="settings-profile-shortcut__copy">
@@ -171,8 +157,8 @@ $rememberedDevicesLabel = $activeRememberedCount === 0
                             </button>
                         </div>
                         <nav class="settings-tabs settings-filter-bar settings-filter-bar--client" aria-label="Account quick filters">
-                            <a class="settings-tab is-active" href="#clientAccountOverview" data-client-settings-tab data-target-section="profile-details" aria-current="page">Profile Details</a>
-                            <a class="settings-tab" href="#clientSecurityPanel" data-client-settings-tab data-target-section="password-security">Password &amp; Security</a>
+                            <a class="settings-tab is-active" href="client-preferences.php#clientAccountOverview" data-client-settings-tab data-target-section="profile-details" data-target-hash="#clientAccountOverview" aria-current="page">Profile Details</a>
+                            <a class="settings-tab" href="client-preferences.php#clientSecurityPanel" data-client-settings-tab data-target-section="password-security" data-target-hash="#clientSecurityPanel">Password &amp; Security</a>
                         </nav>
                         <section class="settings-section" id="clientAccountOverview" data-settings-section="profile-details">
                             <div class="settings-section__intro">
@@ -403,34 +389,6 @@ $rememberedDevicesLabel = $activeRememberedCount === 0
                                         </div>
                                     </form>
                                 </article>
-
-                                <article class="settings-block settings-block--account settings-block--sessions">
-                                    <div class="settings-account-section">
-                                        <div class="settings-account-section__header">
-                                            <span class="settings-account-section__icon" aria-hidden="true"><i class="bi bi-laptop"></i></span>
-                                            <div class="settings-account-section__copy">
-                                                <h4>Sign-In Activity &amp; Saved Devices</h4>
-                                                <p>Clear saved &ldquo;Remember me&rdquo; sign-ins on other browsers or devices while staying signed in here.</p>
-                                            </div>
-                                        </div>
-                                        <div class="settings-sessions-grid">
-                                            <div class="settings-sessions-stat">
-                                                <span>Last Sign-In</span>
-                                                <strong><?= $escape($lastLoginLabel) ?></strong>
-                                            </div>
-                                            <div class="settings-sessions-stat">
-                                                <span>Remembered Devices</span>
-                                                <strong id="clientRememberedCountLabel"><?= $escape($rememberedDevicesLabel) ?></strong>
-                                            </div>
-                                        </div>
-                                        <div class="settings-account-actions">
-                                            <p class="settings-account-actions__note" id="clientSessionsFeedback" aria-live="polite"><i class="bi bi-info-circle"></i><span>Recommended if you signed in on a shared phone or computer.</span></p>
-                                            <button class="action-btn action-btn--soft" id="clientRevokeSessionsButton" type="button">
-                                                <i class="bi bi-box-arrow-right"></i><span>Sign Out Other Devices</span>
-                                            </button>
-                                        </div>
-                                    </div>
-                                </article>
                             </div>
                         </section>
                     </section>
@@ -560,9 +518,6 @@ $rememberedDevicesLabel = $activeRememberedCount === 0
         const clientPasswordStrengthField = document.getElementById("clientPasswordStrengthField");
         const clientPasswordStrengthBox = document.getElementById("clientPasswordStrengthBox");
         const clientPasswordStrengthLabel = document.getElementById("clientPasswordStrengthLabel");
-        const clientRevokeSessionsButton = document.getElementById("clientRevokeSessionsButton");
-        const clientRememberedCountLabel = document.getElementById("clientRememberedCountLabel");
-        const clientSessionsFeedback = document.getElementById("clientSessionsFeedback");
         const clientPasswordConfirmModalElement = document.getElementById("clientPasswordConfirmModal");
         const clientPasswordConfirmText = document.getElementById("clientPasswordConfirmModalText");
         const clientPasswordConfirmButton = document.getElementById("clientPasswordConfirmButton");
@@ -880,9 +835,6 @@ $rememberedDevicesLabel = $activeRememberedCount === 0
                 clientSecurityForm?.reset();
                 clearClientPasswordFieldValidity();
                 syncPasswordStrengthUI();
-                if (clientRememberedCountLabel) {
-                    clientRememberedCountLabel.textContent = "No saved devices";
-                }
                 setSecurityFeedback(response?.message || "Password updated successfully.", "success");
             } catch (error) {
                 clientPasswordConfirmModal?.hide();
@@ -1358,6 +1310,12 @@ $rememberedDevicesLabel = $activeRememberedCount === 0
             clientAccountForm.requestSubmit();
         };
 
+        const extractHashFragment = (value) => {
+            const raw = String(value || "").trim();
+            const hashIndex = raw.indexOf("#");
+            return hashIndex >= 0 ? raw.slice(hashIndex) : "";
+        };
+
         const showClientSettingsSection = (targetSection, targetHash = "", options = {}) => {
             if (!targetSection) {
                 return;
@@ -1380,21 +1338,25 @@ $rememberedDevicesLabel = $activeRememberedCount === 0
                 section.hidden = section.dataset.settingsSection !== targetSection;
             });
 
-            const nextHash = targetHash || settingsTabs[0]?.getAttribute("href") || "";
+            const nextHash = extractHashFragment(
+                targetHash || settingsTabs[0]?.dataset.targetHash || settingsTabs[0]?.getAttribute("href") || ""
+            );
 
             if (shouldUpdateHash && nextHash && window.location.hash !== nextHash) {
-                window.history.replaceState(null, "", nextHash);
+                window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${nextHash}`);
             }
         };
 
         const resolveClientSettingsTarget = (hash) => {
-            const normalizedHash = String(hash || "").trim();
+            const normalizedHash = extractHashFragment(hash) || String(hash || "").trim();
 
             if (normalizedHash === "") {
                 return null;
             }
 
-            const matchedTab = Array.from(settingsTabs).find((tab) => tab.getAttribute("href") === normalizedHash);
+            const matchedTab = Array.from(settingsTabs).find((tab) => (
+                extractHashFragment(tab.dataset.targetHash || tab.getAttribute("href") || "") === normalizedHash
+            ));
 
             if (matchedTab?.dataset.targetSection) {
                 return {
@@ -1458,7 +1420,7 @@ $rememberedDevicesLabel = $activeRememberedCount === 0
         settingsTabs.forEach((tab) => {
             tab.addEventListener("click", (event) => {
                 event.preventDefault();
-                showClientSettingsSection(tab.dataset.targetSection, tab.getAttribute("href") || "");
+                showClientSettingsSection(tab.dataset.targetSection, tab.dataset.targetHash || tab.getAttribute("href") || "");
                 setClientSettingsMobileState("expanded");
             });
         });
@@ -1466,7 +1428,7 @@ $rememberedDevicesLabel = $activeRememberedCount === 0
         clientSettingsOpenLinks.forEach((link) => {
             link.addEventListener("click", (event) => {
                 event.preventDefault();
-                showClientSettingsSection(link.dataset.targetSection || "", link.getAttribute("href") || "");
+                showClientSettingsSection(link.dataset.targetSection || "", link.dataset.targetHash || link.getAttribute("href") || "");
                 setClientSettingsMobileState("expanded");
             });
         });
@@ -1483,7 +1445,7 @@ $rememberedDevicesLabel = $activeRememberedCount === 0
             || (settingsTabs[0]
                 ? {
                     section: settingsTabs[0].dataset.targetSection,
-                    hash: settingsTabs[0].getAttribute("href") || ""
+                    hash: extractHashFragment(settingsTabs[0].dataset.targetHash || settingsTabs[0].getAttribute("href") || "")
                 }
                 : null);
 
@@ -1663,44 +1625,6 @@ $rememberedDevicesLabel = $activeRememberedCount === 0
                 setSecurityFeedback("", "");
                 syncPasswordStrengthUI();
             });
-        });
-
-        const setSessionsFeedback = (message, state = "default") => {
-            const icon = clientSessionsFeedback?.querySelector("i");
-            const text = clientSessionsFeedback?.querySelector("span");
-            if (!clientSessionsFeedback || !icon || !text) {
-                return;
-            }
-            clientSessionsFeedback.classList.remove("is-success", "is-danger");
-            icon.className = "bi";
-            if (state === "success") {
-                clientSessionsFeedback.classList.add("is-success");
-                icon.classList.add("bi-check-circle");
-            } else if (state === "danger") {
-                clientSessionsFeedback.classList.add("is-danger");
-                icon.classList.add("bi-exclamation-circle");
-            } else {
-                icon.classList.add("bi-info-circle");
-            }
-            text.textContent = message;
-        };
-
-        clientRevokeSessionsButton?.addEventListener("click", async () => {
-            if (!window.EmariohAuth?.post || clientRevokeSessionsButton.disabled) {
-                return;
-            }
-            setIconButtonBusy(clientRevokeSessionsButton, true, "Clearing...");
-            try {
-                const response = await window.EmariohAuth.post("revoke-client-sessions.php", {});
-                if (clientRememberedCountLabel) {
-                    clientRememberedCountLabel.textContent = "No saved devices";
-                }
-                setSessionsFeedback(response?.message || "All saved sign-ins on other devices have been cleared.", "success");
-            } catch (error) {
-                setSessionsFeedback(error?.message || "Could not clear saved device sign-ins right now.", "danger");
-            } finally {
-                setIconButtonBusy(clientRevokeSessionsButton, false, "Sign Out Other Devices");
-            }
         });
 
         clientSecurityForm?.addEventListener("submit", (event) => {

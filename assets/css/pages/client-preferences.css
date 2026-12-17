@@ -3418,35 +3418,6 @@ button {
     color: #247252;
 }
 
-.client-settings-page .settings-sessions-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
-}
-
-.client-settings-page .settings-sessions-stat {
-    display: grid;
-    gap: 0.2rem;
-    padding: 0.78rem 0.92rem;
-    border: 1px solid rgba(226, 215, 198, 0.85);
-    border-radius: 0.9rem;
-    background: #fcfaf6;
-}
-
-.client-settings-page .settings-sessions-stat span {
-    color: #827468;
-    font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-
-.client-settings-page .settings-sessions-stat strong {
-    color: #2f241e;
-    font-size: 0.88rem;
-    font-weight: 700;
-}
-
 @media (max-width: 767.98px) {
     .client-settings-page .client-profile-banner {
         padding: 0.9rem;
@@ -3466,9 +3437,5 @@ button {
         flex-direction: column;
         align-items: flex-start;
         gap: 0.18rem;
-    }
-
-    .client-settings-page .settings-sessions-grid {
-        grid-template-columns: minmax(0, 1fr);
     }
 }
