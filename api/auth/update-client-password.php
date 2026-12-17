@@ -30,6 +30,10 @@ if (strlen($newPassword) < 8) {
     emarioh_fail('Use at least 8 characters for the new password.');
 }
 
+if (password_verify($newPassword, (string) ($currentUser['password_hash'] ?? ''))) {
+    emarioh_fail('New password must be different from your current password.');
+}
+
 if ($newPassword !== $confirmPassword) {
     emarioh_fail('New password and confirmation do not match.');
 }

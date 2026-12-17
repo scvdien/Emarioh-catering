@@ -9,15 +9,35 @@ $db = emarioh_db();
 $currentUser = emarioh_require_role('client');
 $data = emarioh_request_data();
 
-$fullName = emarioh_normalize_name((string) ($data['full_name'] ?? ''));
+$fullName = emarioh_format_person_name((string) ($data['full_name'] ?? ''));
 $mobile = emarioh_normalize_mobile((string) ($data['mobile'] ?? ''));
+$emailProvided = array_key_exists('email', $data);
+$email = strtolower(trim((string) ($data['email'] ?? '')));
 $alternateContact = trim((string) ($data['alternate_contact'] ?? ''));
 $currentUserMobile = (string) ($currentUser['mobile'] ?? '');
+$currentUserName = emarioh_normalize_name((string) ($currentUser['full_name'] ?? ''));
 $mobileChanged = $mobile !== $currentUserMobile;
 $mobileOtpPurpose = 'client_mobile_update';
 
 if ($fullName === '') {
     emarioh_fail('Enter your full name.');
+}
+
+if (strcasecmp($fullName, $currentUserName) !== 0) {
+    $nameError = emarioh_validate_full_name($fullName, false);
+    if ($nameError !== null) {
+        emarioh_fail($nameError);
+    }
+}
+
+if ($emailProvided && $email !== '') {
+    if (strlen($email) > 190 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+        emarioh_fail('Enter a valid email address.');
+    }
+}
+
+if (strlen($alternateContact) > 190) {
+    emarioh_fail('Alternate contact must be 190 characters or fewer.');
 }
 
 if (!emarioh_is_valid_mobile($mobile)) {
@@ -26,6 +46,9 @@ if (!emarioh_is_valid_mobile($mobile)) {
 
 $existingUser = emarioh_find_user_by_mobile($db, $mobile);
 $currentProfile = emarioh_find_client_profile($db, (int) $currentUser['id']);
+$resolvedEmail = $emailProvided
+    ? ($email === '' ? null : $email)
+    : (isset($currentProfile['email']) ? (string) $currentProfile['email'] : null);
 
 if ($existingUser !== null && (int) ($existingUser['id'] ?? 0) !== (int) $currentUser['id']) {
     emarioh_fail('That mobile number is already registered to another account.', 409);
@@ -57,7 +80,7 @@ try {
     emarioh_upsert_client_profile(
         $db,
         (int) $currentUser['id'],
-        isset($currentProfile['email']) ? (string) $currentProfile['email'] : null,
+        $resolvedEmail,
         $alternateContact === '' ? null : $alternateContact
     );
 
@@ -85,6 +108,7 @@ emarioh_success([
     'message' => 'Account details updated successfully.',
     'user' => emarioh_public_user($updatedUser),
     'profile' => [
+        'email' => trim((string) ($updatedProfile['email'] ?? '')),
         'alternate_contact' => trim((string) ($updatedProfile['alternate_contact'] ?? '')),
     ],
 ]);

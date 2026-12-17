@@ -256,6 +256,7 @@
         .register-grid {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
+            align-items: start;
             gap: 0.68rem;
         }
 
@@ -272,6 +273,24 @@
             color: #31463d;
             font-size: 0.8rem;
             font-weight: 800;
+        }
+
+        .register-field__hint {
+            margin: -0.14rem 0 0 0.15rem;
+            color: #7c847d;
+            font-family: "Manrope", sans-serif;
+            font-size: 0.72rem;
+            font-weight: 600;
+            line-height: 1.35;
+        }
+
+        .register-field__hint.is-error {
+            color: #9a4747;
+        }
+
+        .register-input-wrap input.is-invalid {
+            border-color: rgba(154, 71, 71, 0.55);
+            box-shadow: 0 0 0 4px rgba(154, 71, 71, 0.08);
         }
 
         .register-input-wrap {

@@ -673,9 +673,9 @@ $hasPublicContactDetails = $publicContactServiceArea !== ''
 
                                     <div class="packages-event-card__content">
                                         <ul class="packages-event-card__list">
-                                            <li>Three main dishes: pork, chicken, and fish</li>
-                                            <li>Vegetables, soup, dessert, and one beverage choice</li>
-                                            <li>Unlimited rice, water, and ice for the full event</li>
+                                            <li>Four main dishes: pork, chicken, fish, and beef</li>
+                                            <li>Noodles/pasta, vegetables, soup, and dessert</li>
+                                            <li>Unlimited rice, two kinds of unlimited beverage, water, and ice</li>
                                             <li>Full buffet setup and complete dining arrangement</li>
                                             <li>Two-tier wedding or celebration cake</li>
                                             <li>Tiffany chairs, couple couch, and styled centerpiece setup</li>

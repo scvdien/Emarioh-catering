@@ -28,6 +28,7 @@ document.addEventListener("DOMContentLoaded", () => {
     initializePackageSelector();
     initializeAddonsSelector();
     initializeLiveSummary();
+    initializeContactNameFormatter();
     initializeBookingSubmission();
     restoreBookingDraft();
     initializeBookingDraftAutosave();
@@ -345,7 +346,12 @@ const DISH_CATALOG = {
         options: [
             "Sizzling Sweet & Sour Fish",
             "Daing na Bangus",
-            "Sizzling Tuna"
+            "Sizzling Tuna",
+            "Fish Fillet with Tartar Sauce",
+            "Fish Fillet in Lemon Butter Sauce",
+            "Creamy Garlic Fish Fillet",
+            "Baked Cream Dory",
+            "Fish Fillet with Tausi Sauce"
         ]
     },
     beef: {
@@ -356,7 +362,12 @@ const DISH_CATALOG = {
         options: [
             "Bistek Tagalog",
             "Beef Creamy Mushroom",
-            "Beef Salpicao"
+            "Beef Salpicao",
+            "Beef Caldereta",
+            "Beef Broccoli",
+            "Roast Beef with Mushroom Gravy",
+            "Beef Kare-Kare",
+            "Beef Mechado"
         ]
     },
     noodles: {
@@ -389,7 +400,11 @@ const DISH_CATALOG = {
             "Chopsuey",
             "Mixed Veggies",
             "Ensaladang Talong",
-            "Laing"
+            "Laing",
+            "Pinakbet",
+            "Lumpiang Ubod",
+            "Caesar Salad",
+            "Creamy Potato Salad"
         ]
     },
     dessert: {
@@ -565,13 +580,23 @@ function getSelectedDishesSummaryText(pkg) {
 function formatInclusionWithChoice(itemText) {
     const lower = itemText.toLowerCase();
 
-    if (lower.includes("3 main dish")) {
+    if (lower.includes("4 main dish") || lower.includes("3 main dish")) {
         const parts = [];
-        if (selectedDishChoices.chicken) parts.push(`Chicken: <strong>${selectedDishChoices.chicken}</strong>`);
-        if (selectedDishChoices.pork) parts.push(`Pork: <strong>${selectedDishChoices.pork}</strong>`);
-        if (selectedDishChoices.fish) parts.push(`Fish: <strong>${selectedDishChoices.fish}</strong>`);
+        if (selectedDishChoices.chicken && (lower.includes("chicken") || lower.includes("main dish"))) {
+            parts.push(`Chicken: <strong>${selectedDishChoices.chicken}</strong>`);
+        }
+        if (selectedDishChoices.pork && (lower.includes("pork") || lower.includes("main dish"))) {
+            parts.push(`Pork: <strong>${selectedDishChoices.pork}</strong>`);
+        }
+        if (selectedDishChoices.fish && (lower.includes("fish") || lower.includes("main dish"))) {
+            parts.push(`Fish: <strong>${selectedDishChoices.fish}</strong>`);
+        }
+        if (selectedDishChoices.beef && lower.includes("beef")) {
+            parts.push(`Beef: <strong>${selectedDishChoices.beef}</strong>`);
+        }
         if (parts.length) {
-            return `3 Main Dishes (${parts.join(" • ")})`;
+            const dishCountLabel = lower.includes("4 main dish") ? "4 Main Dishes" : "3 Main Dishes";
+            return `${dishCountLabel} (${parts.join(" • ")})`;
         }
     }
 
@@ -595,11 +620,14 @@ function formatInclusionWithChoice(itemText) {
     ) {
         const multi = Array.isArray(selectedDishChoices.beverages_multi) ? selectedDishChoices.beverages_multi : [];
         const unlimitedSuffix = lower.includes("unlimited") ? " (Unlimited)" : "";
+        const extrasSuffix = (lower.includes("unlimited rice") && lower.includes("water"))
+            ? " (Unlimited Rice, Water & Ice)"
+            : "";
         if (multi.length >= 2) {
-            return `2 Beverages${unlimitedSuffix}: <strong>${multi[0]}</strong> & <strong>${multi[1]}</strong>`;
+            return `2 Beverages${unlimitedSuffix}: <strong>${multi[0]}</strong> & <strong>${multi[1]}</strong>${extrasSuffix}`;
         }
         if (multi.length === 1) {
-            return `2 Beverages${unlimitedSuffix}: <strong>${multi[0]}</strong> & <span class="text-muted">(1 more to select)</span>`;
+            return `2 Beverages${unlimitedSuffix}: <strong>${multi[0]}</strong> & <span class="text-muted">(1 more to select)</span>${extrasSuffix}`;
         }
         return `${itemText} <span class="text-muted">(Please select 2)</span>`;
     }
@@ -1587,6 +1615,43 @@ function formatDisplayDate(dateValue, format = "full") {
     return new Intl.DateTimeFormat("en-PH", options).format(new Date(year, month - 1, day));
 }
 
+function formatBookingPersonName(value) {
+    const normalized = String(value || "").trim().replace(/\s+/g, " ");
+    if (!normalized) {
+        return "";
+    }
+
+    const words = normalized.split(" ");
+    const lastIndex = words.length - 1;
+
+    return words.map((word, index) => {
+        if (index > 0 && index === lastIndex && /^(II|III|IV)$/i.test(word)) {
+            return word.toUpperCase();
+        }
+
+        return word.split(/([-'\u2019])/).map((segment) => {
+            if (!segment || segment === "-" || segment === "'" || segment === "\u2019") {
+                return segment;
+            }
+            return segment.toLocaleLowerCase().replace(/\p{L}/u, (ch) => ch.toLocaleUpperCase());
+        }).join("");
+    }).join(" ");
+}
+
+function initializeContactNameFormatter() {
+    const primaryContactField = document.getElementById("primaryContact");
+    if (!primaryContactField) {
+        return;
+    }
+
+    primaryContactField.addEventListener("blur", () => {
+        const formatted = formatBookingPersonName(primaryContactField.value);
+        if (formatted && primaryContactField.value !== formatted) {
+            primaryContactField.value = formatted;
+        }
+    });
+}
+
 function initializeBookingSubmission() {
     const detailsForm = document.querySelector(".booking-form--details");
     const submitButton = document.getElementById("bookingSubmitButton");
@@ -1967,6 +2032,9 @@ function collectBookingPayload(submitFeedback) {
         ? (parseTierGuestCount(selectedTier?.label || selectionDetails.tierLabel || packageItem?.guestLabel || "") || 50)
         : (Number.parseInt(guestCountField?.value, 10) || 0);
 
+    const formattedPrimaryContact = formatBookingPersonName(primaryContactField.value);
+    primaryContactField.value = formattedPrimaryContact;
+
     return {
         event_type: resolvedEventType,
         event_date: eventDateField.value,
@@ -1981,7 +2049,7 @@ function collectBookingPayload(submitFeedback) {
         package_tier_price: selectedTier?.price || "",
         package_allows_down_payment: Boolean(packageItem?.allowDownPayment),
         package_down_payment_amount: selectedDownPaymentAmount,
-        primary_contact: primaryContactField.value.trim(),
+        primary_contact: formattedPrimaryContact,
         primary_mobile: primaryMobileField.value.trim(),
         alternate_contact: alternateContactField?.value.trim() || "",
         event_notes: mergedNotes,

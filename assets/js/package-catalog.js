@@ -1,5 +1,5 @@
 (function initializePackageCatalog(global) {
-    const STORAGE_KEY = "emariohPackageCatalog.v2";
+    const STORAGE_KEY = "emariohPackageCatalog.v3";
     const PACKAGE_CHANGE_EVENT = "emarioh:packages-changed";
     const PACKAGE_SELECTION_SEPARATOR = "::";
     let hasHydratedFromServer = false;
@@ -94,9 +94,10 @@
                 { label: "150pax", price: "P120,000" }
             ],
             inclusions: [
-                "3 Main Dish (Pork, Chicken, Fish)",
+                "4 Main Dish (Pork, Chicken, Fish, Beef)",
+                "Noodles/Pasta (Choose 1)",
                 "Vegetables, Soup, Dessert",
-                "Unlimited Rice, One (1) Round Choice of Beverage, Unlimited Water & Ice",
+                "Unlimited Rice, Two Kinds of Beverage (Unlimited), Unlimited Water & Ice",
                 "Two Tier Wedding Cake",
                 "Full Buffet Set Up",
                 "Complete Dining Set Up",

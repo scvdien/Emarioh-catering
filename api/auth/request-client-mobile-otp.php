@@ -8,7 +8,7 @@ emarioh_require_method('POST');
 $db = emarioh_db();
 $currentUser = emarioh_require_role('client');
 $data = emarioh_request_data();
-$fullName = emarioh_normalize_name((string) ($data['full_name'] ?? $currentUser['full_name'] ?? 'Client'));
+$fullName = emarioh_format_person_name((string) ($data['full_name'] ?? $currentUser['full_name'] ?? 'Client'));
 $mobile = emarioh_normalize_mobile((string) ($data['mobile'] ?? ''));
 $currentUserId = (int) ($currentUser['id'] ?? 0);
 $currentUserMobile = (string) ($currentUser['mobile'] ?? '');

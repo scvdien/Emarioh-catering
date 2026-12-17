@@ -1613,6 +1613,114 @@ function emarioh_normalize_name(string $value): string
     return $normalized === null ? '' : $normalized;
 }
 
+function emarioh_format_person_name(string $value): string
+{
+    $normalized = emarioh_normalize_name($value);
+
+    if ($normalized === '') {
+        return '';
+    }
+
+    $words = preg_split('/\s+/u', $normalized, -1, PREG_SPLIT_NO_EMPTY);
+    if (!is_array($words) || $words === []) {
+        return $normalized;
+    }
+
+    $lastIndex = count($words) - 1;
+    $formattedWords = [];
+
+    foreach ($words as $index => $word) {
+        if ($index > 0 && $index === $lastIndex && preg_match('/^(II|III|IV)$/i', $word) === 1) {
+            $formattedWords[] = strtoupper($word);
+            continue;
+        }
+
+        $segments = preg_split('/([-\'\x{2019}])/u', $word, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if (!is_array($segments)) {
+            $formattedWords[] = $word;
+            continue;
+        }
+
+        $rebuilt = '';
+        foreach ($segments as $segment) {
+            if ($segment === '' || $segment === '-' || $segment === '\'' || $segment === "\u{2019}") {
+                $rebuilt .= $segment;
+                continue;
+            }
+
+            $lower = function_exists('mb_strtolower')
+                ? mb_strtolower($segment, 'UTF-8')
+                : strtolower($segment);
+
+            $capitalized = preg_replace_callback(
+                '/\p{L}/u',
+                static fn (array $match): string => function_exists('mb_strtoupper')
+                    ? mb_strtoupper($match[0], 'UTF-8')
+                    : strtoupper($match[0]),
+                $lower,
+                1
+            );
+
+            $rebuilt .= $capitalized ?? $lower;
+        }
+
+        $formattedWords[] = $rebuilt;
+    }
+
+    return implode(' ', $formattedWords);
+}
+
+function emarioh_validate_full_name(string $value, bool $isAdminSetup = false): ?string
+{
+    $normalized = emarioh_normalize_name($value);
+
+    if ($normalized === '') {
+        return $isAdminSetup ? 'Enter the admin name.' : 'Enter your full name.';
+    }
+
+    $length = function_exists('mb_strlen') ? mb_strlen($normalized, 'UTF-8') : strlen($normalized);
+    if ($length > 120) {
+        return 'Full name must be 120 characters or fewer.';
+    }
+
+    if ($isAdminSetup) {
+        if ($length < 2) {
+            return 'Admin name must be at least 2 characters.';
+        }
+
+        return null;
+    }
+
+    if (preg_match('/^\p{L}[\p{L}\s.\'\x{2019}-]*$/u', $normalized) !== 1) {
+        return 'Full name should only contain letters, spaces, hyphens, apostrophes, or periods.';
+    }
+
+    $parts = preg_split('/\s+/u', $normalized, -1, PREG_SPLIT_NO_EMPTY);
+    if (!is_array($parts) || count($parts) < 2) {
+        return 'Please enter your first and last name (e.g. Maria Santos).';
+    }
+
+    $substantiveParts = 0;
+    foreach ($parts as $part) {
+        $lettersOnly = preg_replace('/[^\p{L}]/u', '', $part) ?? '';
+        $letterCount = function_exists('mb_strlen') ? mb_strlen($lettersOnly, 'UTF-8') : strlen($lettersOnly);
+
+        if ($letterCount === 0) {
+            return 'Please enter a valid first and last name.';
+        }
+
+        if ($letterCount >= 2) {
+            $substantiveParts += 1;
+        }
+    }
+
+    if ($substantiveParts < 2) {
+        return 'Please enter both your full first name and last name.';
+    }
+
+    return null;
+}
+
 function emarioh_normalize_mobile(string $value): string
 {
     $digits = preg_replace('/\D+/', '', $value) ?? '';
@@ -1661,10 +1769,10 @@ function emarioh_first_name(string $fullName): string
         return 'User';
     }
 
-    $nameParts = preg_split('/\s+/', $normalizedName);
+    $nameParts = preg_split('/\s+/u', $normalizedName);
     $firstName = $nameParts[0] ?? 'User';
 
-    return ucfirst(strtolower($firstName));
+    return emarioh_format_person_name($firstName);
 }
 
 function emarioh_admin_exists(PDO $db): bool

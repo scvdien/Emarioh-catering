@@ -3116,4 +3116,359 @@ button {
         width: 100%;
         margin-left: 0;
     }
+
+    .client-settings-page .settings-account-actions__buttons {
+        width: 100%;
+        margin-left: 0;
+        flex-direction: column-reverse;
+    }
+}
+
+/* Client Account Settings Upgrades */
+.client-settings-page .settings-account-shell {
+    display: grid;
+    gap: 1rem;
+    max-width: 920px;
+    margin-top: 0.1rem;
+}
+
+.client-settings-page .settings-account-shell--security {
+    max-width: 920px;
+}
+
+.client-settings-page .client-profile-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.15rem;
+    border: 1px solid rgba(215, 196, 165, 0.72);
+    border-radius: 1.08rem;
+    background: linear-gradient(135deg, rgba(255, 253, 249, 0.98) 0%, rgba(248, 241, 230, 0.92) 100%);
+    box-shadow: 0 8px 20px rgba(58, 41, 35, 0.04);
+}
+
+.client-settings-page .client-profile-banner__identity {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    min-width: 0;
+}
+
+.client-settings-page .client-profile-banner__avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.15rem;
+    height: 3.15rem;
+    flex-shrink: 0;
+    border-radius: 0.95rem;
+    background: linear-gradient(135deg, #1f3b2f 0%, #2d5443 100%);
+    color: #e6c677;
+    font-family: "Cormorant Garamond", serif;
+    font-size: 1.28rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    box-shadow: 0 8px 18px rgba(31, 59, 47, 0.16);
+}
+
+.client-settings-page .client-profile-banner__copy {
+    min-width: 0;
+}
+
+.client-settings-page .client-profile-banner__name-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.client-settings-page .client-profile-banner__name-row h3 {
+    margin: 0;
+    color: #2c211b;
+    font-family: "Cormorant Garamond", serif;
+    font-size: 1.38rem;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.client-settings-page .client-profile-banner__verified {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.58rem;
+    border: 1px solid rgba(33, 102, 74, 0.22);
+    border-radius: 999px;
+    background: rgba(230, 245, 237, 0.92);
+    color: #1d5d44;
+    font-size: 0.68rem;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.client-settings-page .client-profile-banner__meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.42rem;
+    margin-top: 0.32rem;
+    color: #77695e;
+    font-size: 0.74rem;
+    font-weight: 600;
+}
+
+.client-settings-page .client-profile-banner__meta i {
+    color: #b48a46;
+    margin-right: 0.18rem;
+}
+
+.client-settings-page .client-profile-banner__dot {
+    color: #c5b49b;
+}
+
+.client-settings-page .settings-field__optional {
+    color: #9b8c7d;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.client-settings-page .settings-field__hint.is-error {
+    color: #9a3b3b;
+    font-weight: 700;
+}
+
+.client-settings-page .settings-block--account .settings-input.is-invalid {
+    border-color: rgba(168, 56, 56, 0.55);
+    box-shadow: 0 0 0 3px rgba(168, 56, 56, 0.08);
+}
+
+.client-settings-page .settings-account-actions__buttons {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-left: auto;
+}
+
+.client-settings-page .settings-account-actions__buttons .action-btn {
+    margin-left: 0;
+}
+
+.client-settings-page .settings-account-actions .action-btn:disabled {
+    opacity: 0.52;
+    cursor: not-allowed;
+    filter: grayscale(0.18);
+}
+
+.client-settings-page .settings-password-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.client-settings-page .settings-input--password {
+    width: 100%;
+    padding-right: 2.65rem !important;
+}
+
+.client-settings-page .settings-password-toggle {
+    position: absolute;
+    right: 0.55rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0.6rem;
+    background: transparent;
+    color: #7c6f64;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+.client-settings-page .settings-password-toggle:hover {
+    color: #2f241e;
+    background: rgba(200, 164, 107, 0.14);
+}
+
+.client-settings-page #clientPasswordStrengthField[hidden] {
+    display: none !important;
+}
+
+.client-settings-page #clientPasswordStrengthField:not([hidden]) {
+    animation: clientStrengthReveal 0.18s ease-out;
+}
+
+@keyframes clientStrengthReveal {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.client-settings-page .settings-password-strength {
+    padding: 0.78rem 0.9rem;
+    border: 1px solid rgba(226, 215, 198, 0.9);
+    border-radius: 0.9rem;
+    background: #fcfaf6;
+}
+
+.client-settings-page .settings-password-strength__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.48rem;
+    font-size: 0.73rem;
+}
+
+.client-settings-page .settings-password-strength__head span {
+    color: #7c6f64;
+    font-weight: 700;
+}
+
+.client-settings-page .settings-password-strength__head strong {
+    color: #5b4e43;
+    font-weight: 800;
+}
+
+.client-settings-page .settings-password-strength[data-level="weak"] .settings-password-strength__head strong {
+    color: #a93b3b;
+}
+
+.client-settings-page .settings-password-strength[data-level="fair"] .settings-password-strength__head strong {
+    color: #a66c1a;
+}
+
+.client-settings-page .settings-password-strength[data-level="good"] .settings-password-strength__head strong {
+    color: #2f6c4f;
+}
+
+.client-settings-page .settings-password-strength[data-level="strong"] .settings-password-strength__head strong {
+    color: #1a5c41;
+}
+
+.client-settings-page .settings-password-strength__bars {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.35rem;
+    margin-bottom: 0.62rem;
+}
+
+.client-settings-page .settings-password-strength__bar {
+    height: 0.28rem;
+    border-radius: 999px;
+    background: rgba(188, 173, 154, 0.38);
+    transition: background-color 0.2s ease;
+}
+
+.client-settings-page .settings-password-strength[data-level="weak"] .settings-password-strength__bar:nth-child(1) {
+    background: #c85252;
+}
+
+.client-settings-page .settings-password-strength[data-level="fair"] .settings-password-strength__bar:nth-child(-n+2) {
+    background: #d39632;
+}
+
+.client-settings-page .settings-password-strength[data-level="good"] .settings-password-strength__bar:nth-child(-n+3) {
+    background: #478b68;
+}
+
+.client-settings-page .settings-password-strength[data-level="strong"] .settings-password-strength__bar {
+    background: #1f6b4b;
+}
+
+.client-settings-page .settings-password-checklist {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.42rem 0.95rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.client-settings-page .settings-password-checklist li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    color: #84776c;
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+.client-settings-page .settings-password-checklist li i {
+    font-size: 0.68rem;
+    color: #b7aa9c;
+}
+
+.client-settings-page .settings-password-checklist li.is-met {
+    color: #1f6246;
+}
+
+.client-settings-page .settings-password-checklist li.is-met i {
+    color: #247252;
+}
+
+.client-settings-page .settings-sessions-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.client-settings-page .settings-sessions-stat {
+    display: grid;
+    gap: 0.2rem;
+    padding: 0.78rem 0.92rem;
+    border: 1px solid rgba(226, 215, 198, 0.85);
+    border-radius: 0.9rem;
+    background: #fcfaf6;
+}
+
+.client-settings-page .settings-sessions-stat span {
+    color: #827468;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.client-settings-page .settings-sessions-stat strong {
+    color: #2f241e;
+    font-size: 0.88rem;
+    font-weight: 700;
+}
+
+@media (max-width: 767.98px) {
+    .client-settings-page .client-profile-banner {
+        padding: 0.9rem;
+    }
+
+    .client-settings-page .client-profile-banner__avatar {
+        width: 2.75rem;
+        height: 2.75rem;
+        font-size: 1.12rem;
+    }
+
+    .client-settings-page .client-profile-banner__dot {
+        display: none;
+    }
+
+    .client-settings-page .client-profile-banner__meta {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.18rem;
+    }
+
+    .client-settings-page .settings-sessions-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }

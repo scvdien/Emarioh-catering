@@ -11,6 +11,7 @@
         var pageSubtitle = document.getElementById("registerPageSubtitle");
         var modeBanner = document.getElementById("registerModeBanner");
         var nameLabel = document.getElementById("registerNameLabel");
+        var nameHint = document.getElementById("registerNameHint");
         var phoneLabel = document.getElementById("registerPhoneLabel");
         var consentCopy = document.getElementById("registerConsentCopy");
         var otpCopyLead = document.getElementById("registerOtpCopyLead");
@@ -38,6 +39,92 @@
         var otpCountdown = 0;
         var otpTimerId = null;
         var currentMode = "client_registration";
+
+        function normalizeName(value) {
+            return String(value || "").trim().replace(/\s+/g, " ");
+        }
+
+        function formatPersonName(value) {
+            var normalized = normalizeName(value);
+            if (!normalized) {
+                return "";
+            }
+
+            var words = normalized.split(" ");
+            var lastIndex = words.length - 1;
+
+            return words.map(function (word, index) {
+                if (index > 0 && index === lastIndex && /^(II|III|IV)$/i.test(word)) {
+                    return word.toUpperCase();
+                }
+
+                return word.split(/([-'\u2019])/).map(function (segment) {
+                    if (!segment || segment === "-" || segment === "'" || segment === "\u2019") {
+                        return segment;
+                    }
+                    var lower = segment.toLocaleLowerCase();
+                    return lower.replace(/\p{L}/u, function (ch) {
+                        return ch.toLocaleUpperCase();
+                    });
+                }).join("");
+            }).join(" ");
+        }
+
+        function setNameHintState(message, isError) {
+            if (!nameHint) {
+                return;
+            }
+            var defaultHint = currentMode === "admin_setup"
+                ? "Enter the admin display name"
+                : "Enter your first and last name";
+            nameHint.textContent = message || defaultHint;
+            nameHint.classList.toggle("is-error", Boolean(isError));
+            fullNameInput.classList.toggle("is-invalid", Boolean(isError));
+        }
+
+        function validateFullNameValue(rawValue, isAdminSetup) {
+            var normalized = normalizeName(rawValue);
+
+            if (!normalized) {
+                return isAdminSetup ? "Enter the admin name." : "Enter your full name.";
+            }
+
+            if (normalized.length > 120) {
+                return "Full name must be 120 characters or fewer.";
+            }
+
+            if (isAdminSetup) {
+                if (normalized.length < 2) {
+                    return "Admin name must be at least 2 characters.";
+                }
+                return "";
+            }
+
+            if (!/^\p{L}[\p{L}\s.'’-]*$/u.test(normalized)) {
+                return "Full name should only contain letters, spaces, hyphens, apostrophes, or periods.";
+            }
+
+            var parts = normalized.split(" ").filter(Boolean);
+            if (parts.length < 2) {
+                return "Please enter your first and last name (e.g. Maria Santos).";
+            }
+
+            var letterCounts = parts.map(function (part) {
+                var lettersOnly = part.replace(/[^\p{L}]/gu, "");
+                return lettersOnly.length;
+            });
+
+            if (letterCounts.some(function (count) { return count === 0; })) {
+                return "Please enter a valid first and last name.";
+            }
+
+            var substantiveParts = letterCounts.filter(function (count) { return count >= 2; }).length;
+            if (substantiveParts < 2) {
+                return "Please enter both your full first name and last name.";
+            }
+
+            return "";
+        }
 
         function digits(value) {
             return String(value || "").replace(/\D/g, "");
@@ -182,6 +269,7 @@
                 nameLabel.textContent = "Admin Name";
                 phoneLabel.textContent = "Admin Mobile Number";
                 fullNameInput.placeholder = "Emarioh Admin";
+                setNameHintState("", false);
                 consentCopy.textContent = "I understand this mobile number will receive admin OTP verification.";
                 sendOtpButton.textContent = "Send Setup OTP";
                 verifyOtpButton.textContent = "Verify OTP";
@@ -202,6 +290,7 @@
             nameLabel.textContent = "Full Name";
             phoneLabel.textContent = "Mobile Number";
             fullNameInput.placeholder = "Maria Santos";
+            setNameHintState("", false);
             consentCopy.innerHTML = 'I agree to the <button type="button" class="register-policy-link" data-open-policy="terms">Terms of Service</button> and <button type="button" class="register-policy-link" data-open-policy="privacy">Privacy Policy</button>.';
             sendOtpButton.textContent = "Send OTP";
             verifyOtpButton.textContent = "Verify OTP";
@@ -216,12 +305,17 @@
             fullNameInput.setCustomValidity("");
             mobileInput.setCustomValidity("");
             agreeInput.setCustomValidity("");
+            setNameHintState("", false);
 
-            if (!fullNameInput.value.trim()) {
-                fullNameInput.setCustomValidity(currentMode === "admin_setup" ? "Enter the admin name." : "Enter your full name.");
+            var nameError = validateFullNameValue(fullNameInput.value, currentMode === "admin_setup");
+            if (nameError) {
+                setNameHintState(nameError, true);
+                fullNameInput.setCustomValidity(nameError);
                 fullNameInput.reportValidity();
                 return false;
             }
+
+            fullNameInput.value = formatPersonName(fullNameInput.value);
 
             var cleanDigits = digits(mobileInput.value);
             if (cleanDigits.indexOf("63") === 0 && cleanDigits.length > 2) {
@@ -293,7 +387,7 @@
 
             try {
                 var response = await window.EmariohAuth.post("request-otp.php", {
-                    full_name: fullNameInput.value.trim(),
+                    full_name: formatPersonName(fullNameInput.value),
                     mobile: getNormalizedMobileSubmission(mobileInput.value),
                     mode: currentMode
                 });
@@ -311,8 +405,15 @@
                     setOtpFeedback("info", response.message || "OTP sent. Enter it to continue.");
                 }
             } catch (error) {
-                mobileInput.setCustomValidity(error.message || "OTP request failed. Please try again.");
-                mobileInput.reportValidity();
+                var errorMessage = error.message || "OTP request failed. Please try again.";
+                if (/name/i.test(errorMessage)) {
+                    setNameHintState(errorMessage, true);
+                    fullNameInput.setCustomValidity(errorMessage);
+                    fullNameInput.reportValidity();
+                } else {
+                    mobileInput.setCustomValidity(errorMessage);
+                    mobileInput.reportValidity();
+                }
             } finally {
                 setButtonsBusy([sendOtpButton], false);
                 updateResendState();
@@ -379,6 +480,13 @@
             otpInput.value = digits(otpInput.value).slice(0, 6);
         });
 
+        fullNameInput.addEventListener("blur", function () {
+            var formatted = formatPersonName(fullNameInput.value);
+            if (formatted && fullNameInput.value !== formatted) {
+                fullNameInput.value = formatted;
+            }
+        });
+
         mobileInput.addEventListener("input", function () {
             var formatted = formatPhilippineLocalMobile(mobileInput.value);
             if (mobileInput.value !== formatted) {
@@ -391,10 +499,16 @@
                 if (field.setCustomValidity) {
                     field.setCustomValidity("");
                 }
+                if (field === fullNameInput) {
+                    setNameHintState("", false);
+                }
             });
             field.addEventListener("change", function () {
                 if (field.setCustomValidity) {
                     field.setCustomValidity("");
+                }
+                if (field === fullNameInput) {
+                    setNameHintState("", false);
                 }
             });
         });
@@ -437,7 +551,7 @@
 
             try {
                 var response = await window.EmariohAuth.post("register.php", {
-                    full_name: fullNameInput.value.trim(),
+                    full_name: formatPersonName(fullNameInput.value),
                     mobile: getNormalizedMobileSubmission(mobileInput.value),
                     password: passwordInput.value,
                     mode: currentMode
@@ -450,6 +564,11 @@
                     otpVerified = false;
                     setStep(2);
                     setOtpFeedback("error", error.message || "Verify your OTP again.");
+                } else if (/name/i.test(error.message || "")) {
+                    setStep(1);
+                    setNameHintState(error.message || "Please enter your first and last name.", true);
+                    fullNameInput.setCustomValidity(error.message || "Please enter your first and last name.");
+                    fullNameInput.reportValidity();
                 } else {
                     setStep(3);
                     confirmPasswordInput.setCustomValidity(error.message || "Account creation failed. Please try again.");

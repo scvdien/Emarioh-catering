@@ -17,7 +17,7 @@ if ($registrationSetupMode === 'admin' && emarioh_admin_exists($registrationDb))
     <title>Client Registration | Emarioh Catering Services</title>
     <?= emarioh_render_vendor_head_assets(); ?>
     <link rel="stylesheet" href="assets/css/auth.css?v=20260331f">
-    <link rel="stylesheet" href="assets/css/pages/registration.css?v=20261011b">
+    <link rel="stylesheet" href="assets/css/pages/registration.css?v=20261217a">
 </head>
 <body class="auth-page auth-page--register" data-auth-guard="guest">
     <main class="register-shell">
@@ -71,8 +71,9 @@ if ($registrationSetupMode === 'admin' && emarioh_admin_exists($registrationDb))
                             <div class="register-field">
                                 <label for="registerName" id="registerNameLabel">Full Name</label>
                                 <div class="register-input-wrap">
-                                    <input id="registerName" name="full_name" type="text" placeholder="Maria Santos" autocomplete="name" required>
+                                    <input id="registerName" name="full_name" type="text" placeholder="Maria Santos" maxlength="120" autocomplete="name" aria-describedby="registerNameHint" required>
                                 </div>
+                                <p class="register-field__hint" id="registerNameHint">Enter your first and last name</p>
                             </div>
                             <div class="register-field">
                                 <label for="registerPhone" id="registerPhoneLabel">Mobile Number</label>
@@ -283,7 +284,7 @@ if ($registrationSetupMode === 'admin' && emarioh_admin_exists($registrationDb))
 
     <?= emarioh_render_vendor_runtime_assets(false); ?>
     <script src="assets/js/auth-api.js"></script>
-    <script src="assets/js/pages/auth-registration-page.js?v=20261011a"></script>
+    <script src="assets/js/pages/auth-registration-page.js?v=20261217b"></script>
 </body>
 </html>
 

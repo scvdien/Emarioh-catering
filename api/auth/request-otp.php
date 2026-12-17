@@ -7,7 +7,7 @@ emarioh_require_method('POST');
 
 $db = emarioh_db();
 $data = emarioh_request_data();
-$fullName = emarioh_normalize_name((string) ($data['full_name'] ?? ''));
+$fullName = emarioh_format_person_name((string) ($data['full_name'] ?? ''));
 $mobile = emarioh_normalize_mobile((string) ($data['mobile'] ?? ''));
 $adminExists = emarioh_admin_exists($db);
 $expectedMode = $adminExists ? 'client_registration' : 'admin_setup';
@@ -26,8 +26,9 @@ if ($mode !== $expectedMode) {
     );
 }
 
-if ($fullName === '') {
-    emarioh_fail($mode === 'admin_setup' ? 'Enter the admin name first.' : 'Enter your full name first.');
+$nameError = emarioh_validate_full_name($fullName, $mode === 'admin_setup');
+if ($nameError !== null) {
+    emarioh_fail($nameError);
 }
 
 if (!emarioh_is_valid_mobile($mobile)) {

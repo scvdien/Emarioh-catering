@@ -11,7 +11,44 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
 $clientFullName = (string) ($currentUser['full_name'] ?? '');
 $clientMobileRaw = (string) ($currentUser['mobile'] ?? '');
 $clientMobile = emarioh_format_mobile($clientMobileRaw);
+$clientEmail = trim((string) ($clientProfile['email'] ?? ''));
 $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? ''));
+
+$clientNameParts = preg_split('/\s+/u', trim($clientFullName), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+$extractInitial = static function (string $word): string {
+    $letters = preg_replace('/[^\p{L}]/u', '', $word) ?? '';
+    if ($letters === '') {
+        return '';
+    }
+    return function_exists('mb_strtoupper') && function_exists('mb_substr')
+        ? mb_strtoupper(mb_substr($letters, 0, 1, 'UTF-8'), 'UTF-8')
+        : strtoupper(substr($letters, 0, 1));
+};
+$clientInitials = count($clientNameParts) >= 2
+    ? ($extractInitial($clientNameParts[0]) . $extractInitial($clientNameParts[count($clientNameParts) - 1]))
+    : ($extractInitial($clientNameParts[0] ?? '') ?: 'CL');
+if ($clientInitials === '') {
+    $clientInitials = 'CL';
+}
+
+$createdAtTs = (int) ($currentUser['created_at'] ?? 0);
+$lastLoginTs = (int) ($currentUser['last_login_at'] ?? 0);
+$memberSinceLabel = $createdAtTs > 0 ? date('M j, Y', $createdAtTs) : 'Active Client';
+$lastLoginLabel = $lastLoginTs > 0 ? date('M j, Y · g:i A', $lastLoginTs) : 'Current session';
+
+$rememberCountStmt = $db->prepare('
+    SELECT COUNT(*)
+    FROM remember_tokens
+    WHERE user_id = :user_id AND expires_at >= :now
+');
+$rememberCountStmt->execute([
+    ':user_id' => (int) ($currentUser['id'] ?? 0),
+    ':now' => time(),
+]);
+$activeRememberedCount = (int) $rememberCountStmt->fetchColumn();
+$rememberedDevicesLabel = $activeRememberedCount === 0
+    ? 'No saved devices'
+    : ($activeRememberedCount === 1 ? '1 saved device' : $activeRememberedCount . ' saved devices');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -22,7 +59,7 @@ $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? 
     <?= emarioh_render_vendor_head_assets(); ?>
     <link rel="stylesheet" href="assets/css/index.css?v=20260410f">
     <link rel="stylesheet" href="assets/css/pages/admin-settings.css?v=20260418w">
-    <link rel="stylesheet" href="assets/css/pages/client-preferences.css?v=20261205a">
+    <link rel="stylesheet" href="assets/css/pages/client-preferences.css?v=20261217b">
     <link rel="stylesheet" href="assets/css/client-sidebar-parity.css?v=20261119b">
 </head>
 <body class="dashboard-page admin-settings-page client-dashboard-page client-settings-page" data-auth-guard="client">
@@ -98,7 +135,7 @@ $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? 
                                     <span class="settings-profile-shortcut__icon" aria-hidden="true"><i class="bi bi-person-badge"></i></span>
                                     <span class="settings-profile-shortcut__copy">
                                         <strong>Profile Details</strong>
-                                        <span>Update your name, mobile number, and alternate contact.</span>
+                                        <span>Update your name, email, mobile number, and alternate contact.</span>
                                     </span>
                                 </span>
                                 <span class="settings-profile-shortcut__chevron" aria-hidden="true"><i class="bi bi-chevron-right"></i></span>
@@ -147,12 +184,32 @@ $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? 
                             </div>
 
                             <div class="settings-account-shell">
+                                <div class="client-profile-banner" aria-label="Account overview">
+                                    <div class="client-profile-banner__identity">
+                                        <span class="client-profile-banner__avatar" id="clientProfileBannerInitials" aria-hidden="true"><?= $escape($clientInitials) ?></span>
+                                        <div class="client-profile-banner__copy">
+                                            <div class="client-profile-banner__name-row">
+                                                <h3 id="clientProfileBannerName" data-auth-full-name><?= $escape($clientFullName !== '' ? $clientFullName : 'Client Account') ?></h3>
+                                                <span class="client-profile-banner__verified">
+                                                    <i class="bi bi-patch-check-fill" aria-hidden="true"></i>
+                                                    <span>Verified Mobile</span>
+                                                </span>
+                                            </div>
+                                            <div class="client-profile-banner__meta">
+                                                <span><i class="bi bi-calendar3" aria-hidden="true"></i> Member since <?= $escape($memberSinceLabel) ?></span>
+                                                <span class="client-profile-banner__dot" aria-hidden="true">•</span>
+                                                <span><i class="bi bi-clock-history" aria-hidden="true"></i> Last sign-in <?= $escape($lastLoginLabel) ?></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
                                 <article class="settings-block settings-block--account">
-                                    <form class="settings-account-form" id="clientAccountForm">
+                                    <form class="settings-account-form" id="clientAccountForm" novalidate>
                                         <div class="settings-account-layout">
                                             <section class="settings-account-section" aria-labelledby="clientProfileTitle">
                                                 <div class="settings-account-section__header">
-                                                    <span class="settings-account-section__icon" aria-hidden="true"><i class="bi bi-person-badge"></i></span>
+                                                    <span class="settings-account-section__icon" aria-hidden="true"><i class="bi bi-person-vcard"></i></span>
                                                     <div class="settings-account-section__copy">
                                                         <h4 id="clientProfileTitle">Profile Details</h4>
                                                     </div>
@@ -160,7 +217,20 @@ $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? 
                                                 <div class="settings-field-grid settings-field-grid--account">
                                                     <label class="settings-field">
                                                         <span class="settings-field__label">Client Name</span>
-                                                        <input class="settings-input" type="text" id="clientFullNameInput" name="full_name" value="<?= $escape($clientFullName) ?>" autocomplete="name" data-auth-input="full_name">
+                                                        <input
+                                                            class="settings-input"
+                                                            type="text"
+                                                            id="clientFullNameInput"
+                                                            name="full_name"
+                                                            value="<?= $escape($clientFullName) ?>"
+                                                            data-original-value="<?= $escape($clientFullName) ?>"
+                                                            maxlength="120"
+                                                            autocomplete="name"
+                                                            aria-describedby="clientFullNameHint"
+                                                            data-auth-input="full_name"
+                                                            required
+                                                        >
+                                                        <span class="settings-field__hint" id="clientFullNameHint">Enter your first and last name.</span>
                                                     </label>
                                                     <div class="settings-field">
                                                         <span class="settings-field__label">Mobile Number</span>
@@ -184,9 +254,35 @@ $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? 
                                                         </div>
                                                         <p class="settings-mobile-status-note is-hidden" id="clientMobileStatusNote"></p>
                                                     </div>
-                                                    <label class="settings-field settings-field--full">
-                                                        <span class="settings-field__label">Alternate Contact</span>
-                                                        <input class="settings-input" id="alternateContactInput" name="alternate_contact" type="text" value="<?= $escape($clientAlternateContact) ?>" placeholder="Name and mobile number">
+                                                    <label class="settings-field">
+                                                        <span class="settings-field__label">Email Address <span class="settings-field__optional">(Optional)</span></span>
+                                                        <input
+                                                            class="settings-input"
+                                                            type="email"
+                                                            id="clientEmailInput"
+                                                            name="email"
+                                                            value="<?= $escape($clientEmail) ?>"
+                                                            data-original-value="<?= $escape($clientEmail) ?>"
+                                                            maxlength="190"
+                                                            autocomplete="email"
+                                                            aria-describedby="clientEmailHint"
+                                                            placeholder="you@example.com"
+                                                        >
+                                                        <span class="settings-field__hint" id="clientEmailHint">Optional — for receipts and booking coordination.</span>
+                                                    </label>
+                                                    <label class="settings-field">
+                                                        <span class="settings-field__label">Alternate Contact <span class="settings-field__optional">(Optional)</span></span>
+                                                        <input
+                                                            class="settings-input"
+                                                            id="alternateContactInput"
+                                                            name="alternate_contact"
+                                                            type="text"
+                                                            value="<?= $escape($clientAlternateContact) ?>"
+                                                            data-original-value="<?= $escape($clientAlternateContact) ?>"
+                                                            maxlength="190"
+                                                            placeholder="e.g. Maria Santos - 0917 555 2481"
+                                                        >
+                                                        <span class="settings-field__hint">Backup contact person we can reach on event day.</span>
                                                     </label>
                                                 </div>
                                             </section>
@@ -194,7 +290,14 @@ $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? 
 
                                         <div class="settings-account-actions">
                                             <p class="settings-account-actions__note" id="clientAccountFeedback" hidden aria-live="polite"><i class="bi bi-info-circle"></i><span></span></p>
-                                            <button class="action-btn action-btn--primary" id="clientAccountSaveButton" type="submit"><i class="bi bi-check2-circle"></i><span>Save Account Changes</span></button>
+                                            <div class="settings-account-actions__buttons">
+                                                <button class="action-btn action-btn--ghost" id="clientAccountDiscardButton" type="button" hidden>
+                                                    <i class="bi bi-arrow-counterclockwise"></i><span>Discard</span>
+                                                </button>
+                                                <button class="action-btn action-btn--primary" id="clientAccountSaveButton" type="submit" disabled>
+                                                    <i class="bi bi-check2-circle"></i><span>Save Account Changes</span>
+                                                </button>
+                                            </div>
                                         </div>
                                     </form>
                                 </article>
@@ -222,39 +325,74 @@ $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? 
                                                     </div>
                                                 </div>
                                                 <div class="settings-field-grid settings-field-grid--account settings-field-grid--security">
-                                                    <label class="settings-field settings-field--full">
-                                                        <span class="settings-field__label">Current Password</span>
-                                                        <input
-                                                            class="settings-input"
-                                                            type="password"
-                                                            id="clientCurrentPasswordInput"
-                                                            name="current_password"
-                                                            placeholder="Enter current password"
-                                                            autocomplete="current-password"
-                                                        >
-                                                    </label>
-                                                    <label class="settings-field">
-                                                        <span class="settings-field__label">New Password</span>
-                                                        <input
-                                                            class="settings-input"
-                                                            type="password"
-                                                            id="clientNewPasswordInput"
-                                                            name="new_password"
-                                                            placeholder="Enter new password"
-                                                            autocomplete="new-password"
-                                                        >
-                                                    </label>
-                                                    <label class="settings-field">
-                                                        <span class="settings-field__label">Confirm Password</span>
-                                                        <input
-                                                            class="settings-input"
-                                                            type="password"
-                                                            id="clientConfirmPasswordInput"
-                                                            name="confirm_password"
-                                                            placeholder="Confirm new password"
-                                                            autocomplete="new-password"
-                                                        >
-                                                    </label>
+                                                    <div class="settings-field settings-field--full">
+                                                        <label class="settings-field__label" for="clientCurrentPasswordInput">Current Password</label>
+                                                        <div class="settings-password-wrap">
+                                                            <input
+                                                                class="settings-input settings-input--password"
+                                                                type="password"
+                                                                id="clientCurrentPasswordInput"
+                                                                name="current_password"
+                                                                placeholder="Enter current password"
+                                                                autocomplete="current-password"
+                                                            >
+                                                            <button class="settings-password-toggle" type="button" data-toggle-password="clientCurrentPasswordInput" aria-label="Show current password">
+                                                                <i class="bi bi-eye" aria-hidden="true"></i>
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                    <div class="settings-field">
+                                                        <label class="settings-field__label" for="clientNewPasswordInput">New Password</label>
+                                                        <div class="settings-password-wrap">
+                                                            <input
+                                                                class="settings-input settings-input--password"
+                                                                type="password"
+                                                                id="clientNewPasswordInput"
+                                                                name="new_password"
+                                                                placeholder="Enter new password"
+                                                                autocomplete="new-password"
+                                                            >
+                                                            <button class="settings-password-toggle" type="button" data-toggle-password="clientNewPasswordInput" aria-label="Show new password">
+                                                                <i class="bi bi-eye" aria-hidden="true"></i>
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                    <div class="settings-field">
+                                                        <label class="settings-field__label" for="clientConfirmPasswordInput">Confirm Password</label>
+                                                        <div class="settings-password-wrap">
+                                                            <input
+                                                                class="settings-input settings-input--password"
+                                                                type="password"
+                                                                id="clientConfirmPasswordInput"
+                                                                name="confirm_password"
+                                                                placeholder="Confirm new password"
+                                                                autocomplete="new-password"
+                                                            >
+                                                            <button class="settings-password-toggle" type="button" data-toggle-password="clientConfirmPasswordInput" aria-label="Show confirm password">
+                                                                <i class="bi bi-eye" aria-hidden="true"></i>
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                    <div class="settings-field settings-field--full" id="clientPasswordStrengthField" hidden>
+                                                        <div class="settings-password-strength" id="clientPasswordStrengthBox" data-level="idle">
+                                                            <div class="settings-password-strength__head">
+                                                                <span>Password strength</span>
+                                                                <strong id="clientPasswordStrengthLabel">Enter at least 8 characters</strong>
+                                                            </div>
+                                                            <div class="settings-password-strength__bars" aria-hidden="true">
+                                                                <span class="settings-password-strength__bar"></span>
+                                                                <span class="settings-password-strength__bar"></span>
+                                                                <span class="settings-password-strength__bar"></span>
+                                                                <span class="settings-password-strength__bar"></span>
+                                                            </div>
+                                                            <ul class="settings-password-checklist">
+                                                                <li data-pw-rule="length"><i class="bi bi-circle" aria-hidden="true"></i><span>8+ characters</span></li>
+                                                                <li data-pw-rule="case"><i class="bi bi-circle" aria-hidden="true"></i><span>Upper &amp; lowercase</span></li>
+                                                                <li data-pw-rule="mix"><i class="bi bi-circle" aria-hidden="true"></i><span>Number or symbol</span></li>
+                                                                <li data-pw-rule="match"><i class="bi bi-circle" aria-hidden="true"></i><span>Passwords match</span></li>
+                                                            </ul>
+                                                        </div>
+                                                    </div>
                                                 </div>
                                             </section>
                                         </div>
@@ -264,6 +402,34 @@ $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? 
                                             <button class="action-btn action-btn--primary" id="clientPasswordUpdateButton" type="submit"><i class="bi bi-shield-check"></i><span>Update Password</span></button>
                                         </div>
                                     </form>
+                                </article>
+
+                                <article class="settings-block settings-block--account settings-block--sessions">
+                                    <div class="settings-account-section">
+                                        <div class="settings-account-section__header">
+                                            <span class="settings-account-section__icon" aria-hidden="true"><i class="bi bi-laptop"></i></span>
+                                            <div class="settings-account-section__copy">
+                                                <h4>Sign-In Activity &amp; Saved Devices</h4>
+                                                <p>Clear saved &ldquo;Remember me&rdquo; sign-ins on other browsers or devices while staying signed in here.</p>
+                                            </div>
+                                        </div>
+                                        <div class="settings-sessions-grid">
+                                            <div class="settings-sessions-stat">
+                                                <span>Last Sign-In</span>
+                                                <strong><?= $escape($lastLoginLabel) ?></strong>
+                                            </div>
+                                            <div class="settings-sessions-stat">
+                                                <span>Remembered Devices</span>
+                                                <strong id="clientRememberedCountLabel"><?= $escape($rememberedDevicesLabel) ?></strong>
+                                            </div>
+                                        </div>
+                                        <div class="settings-account-actions">
+                                            <p class="settings-account-actions__note" id="clientSessionsFeedback" aria-live="polite"><i class="bi bi-info-circle"></i><span>Recommended if you signed in on a shared phone or computer.</span></p>
+                                            <button class="action-btn action-btn--soft" id="clientRevokeSessionsButton" type="button">
+                                                <i class="bi bi-box-arrow-right"></i><span>Sign Out Other Devices</span>
+                                            </button>
+                                        </div>
+                                    </div>
                                 </article>
                             </div>
                         </section>
@@ -376,15 +542,27 @@ $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? 
         const settingsSections = document.querySelectorAll("[data-settings-section]");
         const clientAccountForm = document.getElementById("clientAccountForm");
         const clientAccountSaveButton = document.getElementById("clientAccountSaveButton");
+        const clientAccountDiscardButton = document.getElementById("clientAccountDiscardButton");
         const fullNameInput = clientAccountForm?.querySelector('[data-auth-input="full_name"]');
+        const fullNameHint = document.getElementById("clientFullNameHint");
+        const clientEmailInput = document.getElementById("clientEmailInput");
+        const clientEmailHint = document.getElementById("clientEmailHint");
         const clientMobileInput = document.getElementById("clientMobileInput");
         const alternateContactInput = document.getElementById("alternateContactInput");
+        const clientProfileBannerInitials = document.getElementById("clientProfileBannerInitials");
+        const clientProfileBannerName = document.getElementById("clientProfileBannerName");
         const clientSecurityForm = document.getElementById("clientSecurityForm");
         const clientCurrentPasswordInput = document.getElementById("clientCurrentPasswordInput");
         const clientNewPasswordInput = document.getElementById("clientNewPasswordInput");
         const clientConfirmPasswordInput = document.getElementById("clientConfirmPasswordInput");
         const clientSecurityFeedback = document.getElementById("clientSecurityFeedback");
         const clientPasswordUpdateButton = document.getElementById("clientPasswordUpdateButton");
+        const clientPasswordStrengthField = document.getElementById("clientPasswordStrengthField");
+        const clientPasswordStrengthBox = document.getElementById("clientPasswordStrengthBox");
+        const clientPasswordStrengthLabel = document.getElementById("clientPasswordStrengthLabel");
+        const clientRevokeSessionsButton = document.getElementById("clientRevokeSessionsButton");
+        const clientRememberedCountLabel = document.getElementById("clientRememberedCountLabel");
+        const clientSessionsFeedback = document.getElementById("clientSessionsFeedback");
         const clientPasswordConfirmModalElement = document.getElementById("clientPasswordConfirmModal");
         const clientPasswordConfirmText = document.getElementById("clientPasswordConfirmModalText");
         const clientPasswordConfirmButton = document.getElementById("clientPasswordConfirmButton");
@@ -623,6 +801,9 @@ $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? 
             } else if (payload.new_password.length < 8) {
                 invalidField = clientNewPasswordInput;
                 message = "Use at least 8 characters for the new password.";
+            } else if (payload.new_password === payload.current_password) {
+                invalidField = clientNewPasswordInput;
+                message = "New password must be different from your current password.";
             } else if (payload.confirm_password === "") {
                 invalidField = clientConfirmPasswordInput;
                 message = "Confirm your new password.";
@@ -698,6 +879,10 @@ $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? 
                 clientPasswordConfirmModal?.hide();
                 clientSecurityForm?.reset();
                 clearClientPasswordFieldValidity();
+                syncPasswordStrengthUI();
+                if (clientRememberedCountLabel) {
+                    clientRememberedCountLabel.textContent = "No saved devices";
+                }
                 setSecurityFeedback(response?.message || "Password updated successfully.", "success");
             } catch (error) {
                 clientPasswordConfirmModal?.hide();
@@ -1164,6 +1349,7 @@ $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? 
 
             clientMobileInput.value = formatMobileForDisplay(clientMobileDraftInput.value.trim());
             syncClientMobileFieldState();
+            syncProfileDirtyState();
 
             if (clientMobileChangeModal) {
                 clientMobileChangeModal.hide();
@@ -1380,11 +1566,141 @@ $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? 
             applyVerifiedClientMobile();
         });
 
+        const syncPasswordStrengthUI = () => {
+            if (!clientPasswordStrengthBox || !clientPasswordStrengthLabel) {
+                return;
+            }
+
+            const currentVal = clientCurrentPasswordInput?.value || "";
+            const newVal = clientNewPasswordInput?.value || "";
+            const confirmVal = clientConfirmPasswordInput?.value || "";
+            const shouldShow = newVal.length > 0 || confirmVal.length > 0;
+
+            if (clientPasswordStrengthField) {
+                clientPasswordStrengthField.hidden = !shouldShow;
+            }
+            const hasLength = newVal.length >= 8;
+            const hasCase = /[a-z]/.test(newVal) && /[A-Z]/.test(newVal);
+            const hasMix = /\d/.test(newVal) || /[^A-Za-z0-9]/.test(newVal);
+            const hasMatch = newVal !== "" && confirmVal !== "" && newVal === confirmVal;
+            const isSameAsCurrent = currentVal !== "" && newVal !== "" && newVal === currentVal;
+
+            const ruleStates = {
+                length: hasLength,
+                case: hasCase,
+                mix: hasMix,
+                match: hasMatch
+            };
+
+            Object.entries(ruleStates).forEach(([ruleKey, passed]) => {
+                const item = clientPasswordStrengthBox.querySelector(`[data-pw-rule="${ruleKey}"]`);
+                const icon = item?.querySelector("i");
+                if (!item || !icon) {
+                    return;
+                }
+                item.classList.toggle("is-met", passed);
+                icon.className = passed ? "bi bi-check-circle-fill" : "bi bi-circle";
+            });
+
+            if (!newVal) {
+                clientPasswordStrengthBox.dataset.level = "idle";
+                clientPasswordStrengthLabel.textContent = "Enter at least 8 characters";
+                return;
+            }
+
+            if (isSameAsCurrent) {
+                clientPasswordStrengthBox.dataset.level = "weak";
+                clientPasswordStrengthLabel.textContent = "Must differ from current password";
+                return;
+            }
+
+            if (!hasLength) {
+                clientPasswordStrengthBox.dataset.level = "weak";
+                clientPasswordStrengthLabel.textContent = "Too short (min. 8 characters)";
+                return;
+            }
+
+            let score = 1;
+            if (hasCase) score += 1;
+            if (hasMix) score += 1;
+            if (newVal.length >= 12) score += 1;
+
+            if (score <= 1) {
+                clientPasswordStrengthBox.dataset.level = "weak";
+                clientPasswordStrengthLabel.textContent = "Weak";
+            } else if (score === 2) {
+                clientPasswordStrengthBox.dataset.level = "fair";
+                clientPasswordStrengthLabel.textContent = "Fair";
+            } else if (score === 3) {
+                clientPasswordStrengthBox.dataset.level = "good";
+                clientPasswordStrengthLabel.textContent = "Good";
+            } else {
+                clientPasswordStrengthBox.dataset.level = "strong";
+                clientPasswordStrengthLabel.textContent = "Strong";
+            }
+        };
+
+        document.querySelectorAll("[data-toggle-password]").forEach((button) => {
+            button.addEventListener("click", () => {
+                const targetId = button.getAttribute("data-toggle-password");
+                const targetInput = targetId ? document.getElementById(targetId) : null;
+                const icon = button.querySelector("i");
+                if (!targetInput) {
+                    return;
+                }
+                const showing = targetInput.type === "text";
+                targetInput.type = showing ? "password" : "text";
+                if (icon) {
+                    icon.className = showing ? "bi bi-eye" : "bi bi-eye-slash";
+                }
+                button.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+            });
+        });
+
         [clientCurrentPasswordInput, clientNewPasswordInput, clientConfirmPasswordInput].forEach((input) => {
             input?.addEventListener("input", () => {
                 input.setCustomValidity("");
                 setSecurityFeedback("", "");
+                syncPasswordStrengthUI();
             });
+        });
+
+        const setSessionsFeedback = (message, state = "default") => {
+            const icon = clientSessionsFeedback?.querySelector("i");
+            const text = clientSessionsFeedback?.querySelector("span");
+            if (!clientSessionsFeedback || !icon || !text) {
+                return;
+            }
+            clientSessionsFeedback.classList.remove("is-success", "is-danger");
+            icon.className = "bi";
+            if (state === "success") {
+                clientSessionsFeedback.classList.add("is-success");
+                icon.classList.add("bi-check-circle");
+            } else if (state === "danger") {
+                clientSessionsFeedback.classList.add("is-danger");
+                icon.classList.add("bi-exclamation-circle");
+            } else {
+                icon.classList.add("bi-info-circle");
+            }
+            text.textContent = message;
+        };
+
+        clientRevokeSessionsButton?.addEventListener("click", async () => {
+            if (!window.EmariohAuth?.post || clientRevokeSessionsButton.disabled) {
+                return;
+            }
+            setIconButtonBusy(clientRevokeSessionsButton, true, "Clearing...");
+            try {
+                const response = await window.EmariohAuth.post("revoke-client-sessions.php", {});
+                if (clientRememberedCountLabel) {
+                    clientRememberedCountLabel.textContent = "No saved devices";
+                }
+                setSessionsFeedback(response?.message || "All saved sign-ins on other devices have been cleared.", "success");
+            } catch (error) {
+                setSessionsFeedback(error?.message || "Could not clear saved device sign-ins right now.", "danger");
+            } finally {
+                setIconButtonBusy(clientRevokeSessionsButton, false, "Sign Out Other Devices");
+            }
         });
 
         clientSecurityForm?.addEventListener("submit", (event) => {
@@ -1411,13 +1727,206 @@ $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? 
             });
         }
 
+        const formatPersonName = (value) => {
+            const normalized = String(value || "").trim().replace(/\s+/g, " ");
+            if (!normalized) {
+                return "";
+            }
+
+            const words = normalized.split(" ");
+            const lastIndex = words.length - 1;
+
+            return words.map((word, index) => {
+                if (index > 0 && index === lastIndex && /^(II|III|IV)$/i.test(word)) {
+                    return word.toUpperCase();
+                }
+
+                return word.split(/([-'\u2019])/).map((segment) => {
+                    if (!segment || segment === "-" || segment === "'" || segment === "\u2019") {
+                        return segment;
+                    }
+                    return segment.toLocaleLowerCase().replace(/\p{L}/u, (ch) => ch.toLocaleUpperCase());
+                }).join("");
+            }).join(" ");
+        };
+
+        const extractInitials = (fullName) => {
+            const parts = String(fullName || "").trim().split(/\s+/).filter(Boolean);
+            const firstLetter = (word) => {
+                const letters = String(word || "").replace(/[^\p{L}]/gu, "");
+                return letters ? letters.slice(0, 1).toLocaleUpperCase() : "";
+            };
+            if (parts.length >= 2) {
+                return (firstLetter(parts[0]) + firstLetter(parts[parts.length - 1])) || "CL";
+            }
+            return firstLetter(parts[0] || "") || "CL";
+        };
+
+        const setProfileFieldHint = (inputEl, hintEl, message, defaultMessage, isError) => {
+            if (hintEl) {
+                hintEl.textContent = message || defaultMessage;
+                hintEl.classList.toggle("is-error", Boolean(isError));
+            }
+            if (inputEl) {
+                inputEl.classList.toggle("is-invalid", Boolean(isError));
+            }
+        };
+
+        const validateProfileFullName = (rawValue) => {
+            const normalized = String(rawValue || "").trim().replace(/\s+/g, " ");
+            const originalName = String(fullNameInput?.dataset.originalValue || "").trim().replace(/\s+/g, " ");
+
+            if (!normalized) {
+                return "Enter your full name.";
+            }
+
+            if (normalized.length > 120) {
+                return "Full name must be 120 characters or fewer.";
+            }
+
+            if (normalized.toLowerCase() === originalName.toLowerCase()) {
+                return "";
+            }
+
+            if (!/^\p{L}[\p{L}\s.'’-]*$/u.test(normalized)) {
+                return "Full name should only contain letters, spaces, hyphens, apostrophes, or periods.";
+            }
+
+            const parts = normalized.split(" ").filter(Boolean);
+            if (parts.length < 2) {
+                return "Please enter your first and last name (e.g. Maria Santos).";
+            }
+
+            const counts = parts.map((part) => part.replace(/[^\p{L}]/gu, "").length);
+            if (counts.some((count) => count === 0)) {
+                return "Please enter a valid first and last name.";
+            }
+
+            if (counts.filter((count) => count >= 2).length < 2) {
+                return "Please enter both your full first name and last name.";
+            }
+
+            return "";
+        };
+
+        const validateProfileEmail = (rawValue) => {
+            const trimmed = String(rawValue || "").trim();
+            if (!trimmed) {
+                return "";
+            }
+            if (trimmed.length > 190 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+                return "Enter a valid email address (e.g. name@example.com).";
+            }
+            return "";
+        };
+
+        const hasProfileChanges = () => {
+            const currentName = String(fullNameInput?.value || "").trim().replace(/\s+/g, " ");
+            const originalName = String(fullNameInput?.dataset.originalValue || "").trim().replace(/\s+/g, " ");
+            const currentEmail = String(clientEmailInput?.value || "").trim().toLowerCase();
+            const originalEmail = String(clientEmailInput?.dataset.originalValue || "").trim().toLowerCase();
+            const currentAlt = String(alternateContactInput?.value || "").trim();
+            const originalAlt = String(alternateContactInput?.dataset.originalValue || "").trim();
+
+            return currentName !== originalName
+                || currentEmail !== originalEmail
+                || currentAlt !== originalAlt
+                || isClientMobileChanged();
+        };
+
+        const syncProfileDirtyState = (preserveFeedback = false) => {
+            const dirty = hasProfileChanges();
+            if (clientAccountSaveButton && !clientAccountSaveButton.dataset.isSubmitting) {
+                clientAccountSaveButton.disabled = !dirty;
+            }
+            if (clientAccountDiscardButton) {
+                clientAccountDiscardButton.hidden = !dirty;
+            }
+            if (!preserveFeedback) {
+                if (dirty) {
+                    setAccountFeedback("You have unsaved changes.", "default");
+                } else {
+                    setAccountFeedback("", "default");
+                }
+            }
+        };
+
+        fullNameInput?.addEventListener("blur", () => {
+            const formatted = formatPersonName(fullNameInput.value);
+            if (formatted && fullNameInput.value !== formatted) {
+                fullNameInput.value = formatted;
+            }
+            syncProfileDirtyState();
+        });
+
+        fullNameInput?.addEventListener("input", () => {
+            setProfileFieldHint(fullNameInput, fullNameHint, "", "Enter your first and last name.", false);
+            syncProfileDirtyState();
+        });
+
+        clientEmailInput?.addEventListener("input", () => {
+            setProfileFieldHint(clientEmailInput, clientEmailHint, "", "Optional — for receipts and booking coordination.", false);
+            syncProfileDirtyState();
+        });
+
+        alternateContactInput?.addEventListener("input", () => {
+            syncProfileDirtyState();
+        });
+
+        clientAccountDiscardButton?.addEventListener("click", () => {
+            if (fullNameInput) {
+                fullNameInput.value = fullNameInput.dataset.originalValue || "";
+                setProfileFieldHint(fullNameInput, fullNameHint, "", "Enter your first and last name.", false);
+            }
+            if (clientEmailInput) {
+                clientEmailInput.value = clientEmailInput.dataset.originalValue || "";
+                setProfileFieldHint(clientEmailInput, clientEmailHint, "", "Optional — for receipts and booking coordination.", false);
+            }
+            if (alternateContactInput) {
+                alternateContactInput.value = alternateContactInput.dataset.originalValue || "";
+            }
+            if (clientMobileInput) {
+                clientMobileInput.value = formatMobileForDisplay(getClientOriginalMobile());
+                syncClientMobileFieldState();
+            }
+            syncProfileDirtyState();
+        });
+
         clientAccountForm?.addEventListener("submit", async (event) => {
             event.preventDefault();
 
+            setProfileFieldHint(fullNameInput, fullNameHint, "", "Enter your first and last name.", false);
+            setProfileFieldHint(clientEmailInput, clientEmailHint, "", "Optional — for receipts and booking coordination.", false);
+
+            const nameError = validateProfileFullName(fullNameInput?.value || "");
+            if (nameError) {
+                setProfileFieldHint(fullNameInput, fullNameHint, nameError, "Enter your first and last name.", true);
+                setAccountFeedback(nameError, "danger");
+                fullNameInput?.focus();
+                return;
+            }
+
+            const emailError = validateProfileEmail(clientEmailInput?.value || "");
+            if (emailError) {
+                setProfileFieldHint(clientEmailInput, clientEmailHint, emailError, "Optional — for receipts and booking coordination.", true);
+                setAccountFeedback(emailError, "danger");
+                clientEmailInput?.focus();
+                return;
+            }
+
             const buttonLabel = clientAccountSaveButton?.querySelector("span");
+            const formattedFullName = formatPersonName(fullNameInput?.value || "");
+            if (fullNameInput && formattedFullName) {
+                fullNameInput.value = formattedFullName;
+            }
+            const formattedEmail = String(clientEmailInput?.value || "").trim().toLowerCase();
+            if (clientEmailInput) {
+                clientEmailInput.value = formattedEmail;
+            }
             const payload = {
-                full_name: fullNameInput?.value.trim() || "",
+                full_name: formattedFullName,
                 mobile: clientMobileInput?.value.trim() || "",
+                email: formattedEmail,
                 alternate_contact: alternateContactInput?.value.trim() || ""
             };
 
@@ -1441,6 +1950,7 @@ $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? 
             }
 
             if (clientAccountSaveButton) {
+                clientAccountSaveButton.dataset.isSubmitting = "1";
                 clientAccountSaveButton.disabled = true;
             }
 
@@ -1456,6 +1966,10 @@ $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? 
                 const profile = response?.profile || null;
 
                 if (user) {
+                    if (fullNameInput && user.full_name) {
+                        fullNameInput.value = user.full_name;
+                        fullNameInput.dataset.originalValue = user.full_name;
+                    }
                     if (clientMobileInput) {
                         clientMobileInput.dataset.originalMobile = normalizeMobileValue(user.mobile || clientMobileInput.value);
                     }
@@ -1464,10 +1978,26 @@ $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? 
                         user
                     });
                     window.EmariohAuth.applyUserContext(user);
+                    const hubTitle = document.getElementById("clientSettingsHubTitle");
+                    if (hubTitle && user.full_name) {
+                        hubTitle.textContent = user.full_name;
+                    }
+                    if (clientProfileBannerName && user.full_name) {
+                        clientProfileBannerName.textContent = user.full_name;
+                    }
+                    if (clientProfileBannerInitials && user.full_name) {
+                        clientProfileBannerInitials.textContent = extractInitials(user.full_name);
+                    }
+                }
+
+                if (clientEmailInput && profile) {
+                    clientEmailInput.value = profile.email || "";
+                    clientEmailInput.dataset.originalValue = profile.email || "";
                 }
 
                 if (alternateContactInput && profile) {
                     alternateContactInput.value = profile.alternate_contact || "";
+                    alternateContactInput.dataset.originalValue = profile.alternate_contact || "";
                 }
 
                 clearClientMobileOtpTimer();
@@ -1481,23 +2011,34 @@ $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? 
                 setClientMobileOtpFeedback("", "");
                 syncClientMobileFieldState();
                 syncClientMobileOtpPanel();
+                syncProfileDirtyState(true);
                 setAccountFeedback(response?.message || "Account details updated successfully.", "success");
             } catch (error) {
-                setAccountFeedback(error?.message || "We could not save your account details right now. Please try again.", "danger");
+                const msg = error?.message || "We could not save your account details right now. Please try again.";
+                if (/name/i.test(msg)) {
+                    setProfileFieldHint(fullNameInput, fullNameHint, msg, "Enter your first and last name.", true);
+                } else if (/email/i.test(msg)) {
+                    setProfileFieldHint(clientEmailInput, clientEmailHint, msg, "Optional — for receipts and booking coordination.", true);
+                }
+                setAccountFeedback(msg, "danger");
             } finally {
                 if (clientAccountSaveButton) {
-                    clientAccountSaveButton.disabled = false;
+                    delete clientAccountSaveButton.dataset.isSubmitting;
                 }
 
                 if (buttonLabel) {
                     buttonLabel.textContent = "Save Account Changes";
                 }
+
+                syncProfileDirtyState(true);
             }
         });
 
         syncClientMobileFieldState();
         syncClientMobileOtpPanel();
         syncClientPasswordConfirmContent();
+        syncPasswordStrengthUI();
+        syncProfileDirtyState();
         consumeSettingsPanelAlerts();
     </script>
 </body>

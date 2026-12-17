@@ -299,7 +299,7 @@ function initializePackageSelector() {
                 label: "50 pax - PHP 50,000",
                 meta: "Celebration",
                 badge: "Wedding and birthday",
-                description: "3 mains, dessert, buffet setup, cake, styling",
+                description: "4 mains, noodles/pasta, soup, dessert, 2 unlimited beverages, cake, styling",
                 tags: ["Cake included", "Styled setup"]
             },
             {
