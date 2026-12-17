@@ -11,7 +11,6 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
 $clientFullName = (string) ($currentUser['full_name'] ?? '');
 $clientMobileRaw = (string) ($currentUser['mobile'] ?? '');
 $clientMobile = emarioh_format_mobile($clientMobileRaw);
-$clientEmail = trim((string) ($clientProfile['email'] ?? ''));
 $clientAlternateContact = trim((string) ($clientProfile['alternate_contact'] ?? ''));
 
 $clientNameParts = preg_split('/\s+/u', trim($clientFullName), -1, PREG_SPLIT_NO_EMPTY) ?: [];
@@ -45,7 +44,7 @@ $lastLoginLabel = $lastLoginTs > 0 ? date('M j, Y · g:i A', $lastLoginTs) : 'Cu
     <?= emarioh_render_vendor_head_assets(); ?>
     <link rel="stylesheet" href="assets/css/index.css?v=20260410f">
     <link rel="stylesheet" href="assets/css/pages/admin-settings.css?v=20260418w">
-    <link rel="stylesheet" href="assets/css/pages/client-preferences.css?v=20261217c">
+    <link rel="stylesheet" href="assets/css/pages/client-preferences.css?v=20261217f">
     <link rel="stylesheet" href="assets/css/client-sidebar-parity.css?v=20261119b">
 </head>
 <body class="dashboard-page admin-settings-page client-dashboard-page client-settings-page" data-auth-guard="client">
@@ -121,7 +120,7 @@ $lastLoginLabel = $lastLoginTs > 0 ? date('M j, Y · g:i A', $lastLoginTs) : 'Cu
                                     <span class="settings-profile-shortcut__icon" aria-hidden="true"><i class="bi bi-person-badge"></i></span>
                                     <span class="settings-profile-shortcut__copy">
                                         <strong>Profile Details</strong>
-                                        <span>Update your name, email, mobile number, and alternate contact.</span>
+                                        <span>Update your name, mobile number, and alternate contact.</span>
                                     </span>
                                 </span>
                                 <span class="settings-profile-shortcut__chevron" aria-hidden="true"><i class="bi bi-chevron-right"></i></span>
@@ -240,23 +239,7 @@ $lastLoginLabel = $lastLoginTs > 0 ? date('M j, Y · g:i A', $lastLoginTs) : 'Cu
                                                         </div>
                                                         <p class="settings-mobile-status-note is-hidden" id="clientMobileStatusNote"></p>
                                                     </div>
-                                                    <label class="settings-field">
-                                                        <span class="settings-field__label">Email Address <span class="settings-field__optional">(Optional)</span></span>
-                                                        <input
-                                                            class="settings-input"
-                                                            type="email"
-                                                            id="clientEmailInput"
-                                                            name="email"
-                                                            value="<?= $escape($clientEmail) ?>"
-                                                            data-original-value="<?= $escape($clientEmail) ?>"
-                                                            maxlength="190"
-                                                            autocomplete="email"
-                                                            aria-describedby="clientEmailHint"
-                                                            placeholder="you@example.com"
-                                                        >
-                                                        <span class="settings-field__hint" id="clientEmailHint">Optional — for receipts and booking coordination.</span>
-                                                    </label>
-                                                    <label class="settings-field">
+                                                    <label class="settings-field settings-field--full">
                                                         <span class="settings-field__label">Alternate Contact <span class="settings-field__optional">(Optional)</span></span>
                                                         <input
                                                             class="settings-input"
@@ -503,8 +486,6 @@ $lastLoginLabel = $lastLoginTs > 0 ? date('M j, Y · g:i A', $lastLoginTs) : 'Cu
         const clientAccountDiscardButton = document.getElementById("clientAccountDiscardButton");
         const fullNameInput = clientAccountForm?.querySelector('[data-auth-input="full_name"]');
         const fullNameHint = document.getElementById("clientFullNameHint");
-        const clientEmailInput = document.getElementById("clientEmailInput");
-        const clientEmailHint = document.getElementById("clientEmailHint");
         const clientMobileInput = document.getElementById("clientMobileInput");
         const alternateContactInput = document.getElementById("alternateContactInput");
         const clientProfileBannerInitials = document.getElementById("clientProfileBannerInitials");
@@ -1733,27 +1714,13 @@ $lastLoginLabel = $lastLoginTs > 0 ? date('M j, Y · g:i A', $lastLoginTs) : 'Cu
             return "";
         };
 
-        const validateProfileEmail = (rawValue) => {
-            const trimmed = String(rawValue || "").trim();
-            if (!trimmed) {
-                return "";
-            }
-            if (trimmed.length > 190 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-                return "Enter a valid email address (e.g. name@example.com).";
-            }
-            return "";
-        };
-
         const hasProfileChanges = () => {
             const currentName = String(fullNameInput?.value || "").trim().replace(/\s+/g, " ");
             const originalName = String(fullNameInput?.dataset.originalValue || "").trim().replace(/\s+/g, " ");
-            const currentEmail = String(clientEmailInput?.value || "").trim().toLowerCase();
-            const originalEmail = String(clientEmailInput?.dataset.originalValue || "").trim().toLowerCase();
             const currentAlt = String(alternateContactInput?.value || "").trim();
             const originalAlt = String(alternateContactInput?.dataset.originalValue || "").trim();
 
             return currentName !== originalName
-                || currentEmail !== originalEmail
                 || currentAlt !== originalAlt
                 || isClientMobileChanged();
         };
@@ -1788,11 +1755,6 @@ $lastLoginLabel = $lastLoginTs > 0 ? date('M j, Y · g:i A', $lastLoginTs) : 'Cu
             syncProfileDirtyState();
         });
 
-        clientEmailInput?.addEventListener("input", () => {
-            setProfileFieldHint(clientEmailInput, clientEmailHint, "", "Optional — for receipts and booking coordination.", false);
-            syncProfileDirtyState();
-        });
-
         alternateContactInput?.addEventListener("input", () => {
             syncProfileDirtyState();
         });
@@ -1801,10 +1763,6 @@ $lastLoginLabel = $lastLoginTs > 0 ? date('M j, Y · g:i A', $lastLoginTs) : 'Cu
             if (fullNameInput) {
                 fullNameInput.value = fullNameInput.dataset.originalValue || "";
                 setProfileFieldHint(fullNameInput, fullNameHint, "", "Enter your first and last name.", false);
-            }
-            if (clientEmailInput) {
-                clientEmailInput.value = clientEmailInput.dataset.originalValue || "";
-                setProfileFieldHint(clientEmailInput, clientEmailHint, "", "Optional — for receipts and booking coordination.", false);
             }
             if (alternateContactInput) {
                 alternateContactInput.value = alternateContactInput.dataset.originalValue || "";
@@ -1820,7 +1778,6 @@ $lastLoginLabel = $lastLoginTs > 0 ? date('M j, Y · g:i A', $lastLoginTs) : 'Cu
             event.preventDefault();
 
             setProfileFieldHint(fullNameInput, fullNameHint, "", "Enter your first and last name.", false);
-            setProfileFieldHint(clientEmailInput, clientEmailHint, "", "Optional — for receipts and booking coordination.", false);
 
             const nameError = validateProfileFullName(fullNameInput?.value || "");
             if (nameError) {
@@ -1830,27 +1787,14 @@ $lastLoginLabel = $lastLoginTs > 0 ? date('M j, Y · g:i A', $lastLoginTs) : 'Cu
                 return;
             }
 
-            const emailError = validateProfileEmail(clientEmailInput?.value || "");
-            if (emailError) {
-                setProfileFieldHint(clientEmailInput, clientEmailHint, emailError, "Optional — for receipts and booking coordination.", true);
-                setAccountFeedback(emailError, "danger");
-                clientEmailInput?.focus();
-                return;
-            }
-
             const buttonLabel = clientAccountSaveButton?.querySelector("span");
             const formattedFullName = formatPersonName(fullNameInput?.value || "");
             if (fullNameInput && formattedFullName) {
                 fullNameInput.value = formattedFullName;
             }
-            const formattedEmail = String(clientEmailInput?.value || "").trim().toLowerCase();
-            if (clientEmailInput) {
-                clientEmailInput.value = formattedEmail;
-            }
             const payload = {
                 full_name: formattedFullName,
                 mobile: clientMobileInput?.value.trim() || "",
-                email: formattedEmail,
                 alternate_contact: alternateContactInput?.value.trim() || ""
             };
 
@@ -1914,11 +1858,6 @@ $lastLoginLabel = $lastLoginTs > 0 ? date('M j, Y · g:i A', $lastLoginTs) : 'Cu
                     }
                 }
 
-                if (clientEmailInput && profile) {
-                    clientEmailInput.value = profile.email || "";
-                    clientEmailInput.dataset.originalValue = profile.email || "";
-                }
-
                 if (alternateContactInput && profile) {
                     alternateContactInput.value = profile.alternate_contact || "";
                     alternateContactInput.dataset.originalValue = profile.alternate_contact || "";
@@ -1941,8 +1880,6 @@ $lastLoginLabel = $lastLoginTs > 0 ? date('M j, Y · g:i A', $lastLoginTs) : 'Cu
                 const msg = error?.message || "We could not save your account details right now. Please try again.";
                 if (/name/i.test(msg)) {
                     setProfileFieldHint(fullNameInput, fullNameHint, msg, "Enter your first and last name.", true);
-                } else if (/email/i.test(msg)) {
-                    setProfileFieldHint(clientEmailInput, clientEmailHint, msg, "Optional — for receipts and booking coordination.", true);
                 }
                 setAccountFeedback(msg, "danger");
             } finally {
