@@ -24,6 +24,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     initializeBookingDatePicker();
+    initializeCoordinationSlotPicker();
     initializeVenueOption();
     initializePackageSelector();
     initializeAddonsSelector();
@@ -250,6 +251,210 @@ function initializeBookingDatePicker() {
         updateTriggerLabel();
         renderCalendar();
         hiddenInput.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+}
+
+let bookingCoordAvailableDates = [];
+let bookingCoordFetchSeq = 0;
+
+function formatCoordTimeLabel(timeVal) {
+    const raw = String(timeVal || "").trim();
+    if (!/^\d{2}:\d{2}/.test(raw)) {
+        return "";
+    }
+    const [hStr, mStr] = raw.split(":");
+    const h = Number.parseInt(hStr, 10);
+    if (Number.isNaN(h)) return raw;
+    const ampm = h >= 12 ? "PM" : "AM";
+    const displayH = h % 12 || 12;
+    return `${displayH}:${mStr} ${ampm}`;
+}
+
+function initializeCoordinationSlotPicker() {
+    const section = document.getElementById("bookingCoordinationSection");
+    const eventDateInput = document.getElementById("eventDate");
+    const coordDateInput = document.getElementById("coordinationDate");
+    const coordTimeSelect = document.getElementById("coordinationTime");
+    const emptyPrompt = document.getElementById("bookingCoordEmptyPrompt");
+    const loadingEl = document.getElementById("bookingCoordLoading");
+    const controlsEl = document.getElementById("bookingCoordControls");
+    const slotsGrid = document.getElementById("bookingCoordDateSlots");
+    const badgeEl = document.getElementById("bookingCoordBadge");
+    const hintEl = document.getElementById("bookingCoordHint");
+
+    if (!section || !eventDateInput || !coordDateInput || !slotsGrid) {
+        return;
+    }
+
+    const updateCoordBadgeAndSummary = () => {
+        const chosenDate = String(coordDateInput.value || "").trim();
+        const chosenTime = String(coordTimeSelect?.value || "10:00").trim();
+        const timeLabel = formatCoordTimeLabel(chosenTime);
+
+        if (badgeEl) {
+            if (!eventDateInput.value) {
+                badgeEl.textContent = "Choose Event Date";
+                badgeEl.classList.remove("is-selected");
+            } else if (chosenDate) {
+                badgeEl.textContent = `${formatDisplayDate(chosenDate, "compact")} · ${timeLabel}`;
+                badgeEl.classList.add("is-selected");
+            } else if (bookingCoordAvailableDates.length > 0) {
+                badgeEl.textContent = `${bookingCoordAvailableDates.length} Dates Open`;
+                badgeEl.classList.remove("is-selected");
+            } else {
+                badgeEl.textContent = "No Dates Open";
+                badgeEl.classList.remove("is-selected");
+            }
+        }
+
+        if (typeof window.syncBookingLiveSummary === "function") {
+            window.syncBookingLiveSummary();
+        }
+    };
+
+    const renderSlots = (dates, selectedIso = "") => {
+        bookingCoordAvailableDates = Array.isArray(dates) ? dates : [];
+        const validSet = new Set(bookingCoordAvailableDates.map((item) => item.iso));
+        const resolvedSelected = selectedIso && validSet.has(selectedIso) ? selectedIso : "";
+        coordDateInput.value = resolvedSelected;
+
+        if (!bookingCoordAvailableDates.length) {
+            slotsGrid.innerHTML = `<p class="booking-coord-no-slots">No available office visit dates were found before this event date. Please pick a slightly later event date.</p>`;
+            updateCoordBadgeAndSummary();
+            return;
+        }
+
+        slotsGrid.innerHTML = bookingCoordAvailableDates.map((item) => {
+            const isSelected = item.iso === resolvedSelected;
+            const safeIso = String(item.iso || "").replace(/"/g, "&quot;");
+            const safeWeekday = String(item.weekday || "").replace(/</g, "&lt;");
+            const safeShort = String(item.short_label || "").replace(/</g, "&lt;");
+            const safeFull = String(item.full_label || "").replace(/"/g, "&quot;");
+            return `
+                <button
+                    type="button"
+                    class="booking-coord-slot-btn${isSelected ? " is-selected" : ""}"
+                    data-coord-slot="${safeIso}"
+                    role="radio"
+                    aria-checked="${isSelected ? "true" : "false"}"
+                    title="${safeFull}"
+                >
+                    <span class="booking-coord-slot-btn__day">${safeWeekday}</span>
+                    <strong class="booking-coord-slot-btn__date">${safeShort}</strong>
+                    <span class="booking-coord-slot-btn__status">${isSelected ? "Selected" : "Available"}</span>
+                </button>
+            `;
+        }).join("");
+
+        updateCoordBadgeAndSummary();
+    };
+
+    const fetchSlotsForEventDate = async (eventDateIso, preferredDateIso = "") => {
+        const trimmed = String(eventDateIso || "").trim();
+        bookingCoordFetchSeq += 1;
+        const mySeq = bookingCoordFetchSeq;
+
+        if (!trimmed) {
+            bookingCoordAvailableDates = [];
+            coordDateInput.value = "";
+            if (emptyPrompt) emptyPrompt.hidden = false;
+            if (loadingEl) loadingEl.hidden = true;
+            if (controlsEl) controlsEl.hidden = true;
+            slotsGrid.innerHTML = "";
+            updateCoordBadgeAndSummary();
+            return;
+        }
+
+        if (emptyPrompt) emptyPrompt.hidden = true;
+        if (loadingEl) loadingEl.hidden = false;
+        if (controlsEl) controlsEl.hidden = true;
+        if (badgeEl) {
+            badgeEl.textContent = "Checking...";
+            badgeEl.classList.remove("is-selected");
+        }
+
+        try {
+            const rawUrl = `api/bookings/coordination-slots.php?event_date=${encodeURIComponent(trimmed)}`;
+            const resolvedUrl = window.EmariohRuntime?.resolveUrl
+                ? window.EmariohRuntime.resolveUrl(rawUrl)
+                : rawUrl;
+            const response = await fetch(resolvedUrl, {
+                method: "GET",
+                headers: { Accept: "application/json" },
+                credentials: "same-origin"
+            });
+            const payload = await response.json();
+
+            if (mySeq !== bookingCoordFetchSeq) {
+                return;
+            }
+
+            if (!response.ok || payload?.ok === false) {
+                throw new Error(payload?.message || "Could not load available office visit dates.");
+            }
+
+            if (loadingEl) loadingEl.hidden = true;
+            if (controlsEl) controlsEl.hidden = false;
+
+            const desiredSelection = preferredDateIso || coordDateInput.value || "";
+            renderSlots(payload.dates || [], desiredSelection);
+
+            if (hintEl) {
+                const maxLabel = payload.hard_max_label || "";
+                const skipped = Number(payload.skipped_busy_count || 0);
+                const skippedNote = skipped > 0
+                    ? " Busy catering dates and full office days are automatically skipped."
+                    : "";
+                hintEl.innerHTML = `<i class="bi bi-shield-exclamation" aria-hidden="true"></i><span><strong>Reservation Hold Policy:</strong> Office visits must be completed on or before <strong>${String(maxLabel).replace(/</g, "&lt;")}</strong> (at least ${Number(payload.cutoff_days || 3)} days before your event).${skippedNote} Once approved, settle your down payment online or during your office visit to lock your event date — unpaid holds automatically expire after the deadline.</span>`;
+            }
+        } catch (error) {
+            if (mySeq !== bookingCoordFetchSeq) {
+                return;
+            }
+            if (loadingEl) loadingEl.hidden = true;
+            if (controlsEl) controlsEl.hidden = false;
+            bookingCoordAvailableDates = [];
+            coordDateInput.value = "";
+            slotsGrid.innerHTML = `<p class="booking-coord-no-slots">${String(error?.message || "Could not load available office visit dates. Please try selecting your event date again.").replace(/</g, "&lt;")}</p>`;
+            updateCoordBadgeAndSummary();
+        }
+    };
+
+    slotsGrid.addEventListener("click", (event) => {
+        const slotBtn = event.target.closest("[data-coord-slot]");
+        if (!slotBtn) return;
+        const chosenIso = String(slotBtn.dataset.coordSlot || "").trim();
+        if (!chosenIso) return;
+
+        section.classList.remove("is-invalid");
+        renderSlots(bookingCoordAvailableDates, chosenIso);
+        coordDateInput.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+    coordTimeSelect?.addEventListener("change", () => {
+        updateCoordBadgeAndSummary();
+    });
+
+    eventDateInput.addEventListener("change", () => {
+        void fetchSlotsForEventDate(eventDateInput.value, "");
+    });
+
+    window.refreshBookingCoordinationSlots = (eventDateIso, preferredDateIso = "") => {
+        return fetchSlotsForEventDate(eventDateIso, preferredDateIso);
+    };
+
+    window.resetBookingCoordinationSelection = () => {
+        bookingCoordAvailableDates = [];
+        coordDateInput.value = "";
+        if (coordTimeSelect) {
+            coordTimeSelect.value = "10:00";
+        }
+        section.classList.remove("is-invalid");
+        if (emptyPrompt) emptyPrompt.hidden = false;
+        if (loadingEl) loadingEl.hidden = true;
+        if (controlsEl) controlsEl.hidden = true;
+        slotsGrid.innerHTML = "";
+        updateCoordBadgeAndSummary();
     };
 }
 
@@ -1450,6 +1655,17 @@ function initializeLiveSummary() {
         if (modalPreviewVenue) {
             modalPreviewVenue.textContent = venueText;
         }
+
+        const modalPreviewCoord = document.getElementById("modalPreviewCoordination");
+        const coordDateVal = document.getElementById("coordinationDate")?.value || "";
+        const coordTimeVal = document.getElementById("coordinationTime")?.value || "10:00";
+        if (modalPreviewCoord) {
+            if (coordDateVal) {
+                modalPreviewCoord.textContent = `${formatDisplayDate(coordDateVal, "full")} at ${formatCoordTimeLabel(coordTimeVal)}`;
+            } else {
+                modalPreviewCoord.textContent = "Not selected yet";
+            }
+        }
     };
 
     if (eventTypeSelect) {
@@ -1856,6 +2072,9 @@ function collectBookingPayload(submitFeedback) {
     const eventDateField = document.getElementById("eventDate");
     const eventDateTrigger = document.getElementById("eventDateTrigger");
     const eventTimeField = document.getElementById("eventTime");
+    const coordinationDateField = document.getElementById("coordinationDate");
+    const coordinationTimeField = document.getElementById("coordinationTime");
+    const coordinationSectionEl = document.getElementById("bookingCoordinationSection");
     const guestCountField = document.getElementById("guestCount");
     const venueField = document.getElementById("venue");
     const packageCategoryField = document.getElementById("packageCategory");
@@ -2004,6 +2223,30 @@ function collectBookingPayload(submitFeedback) {
         return null;
     }
 
+    const chosenCoordDate = String(coordinationDateField?.value || "").trim();
+    const chosenCoordTime = String(coordinationTimeField?.value || "").trim();
+    if (!chosenCoordDate) {
+        if (coordinationSectionEl) {
+            coordinationSectionEl.classList.add("is-invalid");
+            coordinationSectionEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+        renderBookingSubmitFeedback(
+            submitFeedback,
+            "Please choose one of the available office visit dates before submitting your request.",
+            "error"
+        );
+        return null;
+    }
+
+    if (!chosenCoordTime) {
+        highlightInvalidField(
+            coordinationTimeField,
+            submitFeedback,
+            "Please select your preferred office visit time before submitting."
+        );
+        return null;
+    }
+
     if (!primaryContactField?.value.trim()) {
         highlightInvalidField(
             primaryContactField,
@@ -2039,6 +2282,8 @@ function collectBookingPayload(submitFeedback) {
         event_type: resolvedEventType,
         event_date: eventDateField.value,
         event_time: eventTimeField.value,
+        coordination_date: chosenCoordDate,
+        coordination_time: chosenCoordTime,
         guest_count: resolvedGuestCount,
         venue_option: selectedVenueOption,
         venue_name: usingOwnVenue ? venueField.value.trim() : "Emarioh In-House Venue",
@@ -2248,6 +2493,8 @@ function saveBookingDraft() {
         const eventTypeOtherInput = document.getElementById("eventTypeOther");
         const eventDateField = document.getElementById("eventDate");
         const eventTimeField = document.getElementById("eventTime");
+        const coordinationDateField = document.getElementById("coordinationDate");
+        const coordinationTimeField = document.getElementById("coordinationTime");
         const guestCountField = document.getElementById("guestCount");
         const venueOption = document.querySelector('input[name="venueOption"]:checked')?.value || "own";
         const venueField = document.getElementById("venue");
@@ -2263,6 +2510,8 @@ function saveBookingDraft() {
             eventTypeOther: eventTypeOtherInput?.value || "",
             eventDate: eventDateField?.value || "",
             eventTime: eventTimeField?.value || "",
+            coordinationDate: coordinationDateField?.value || "",
+            coordinationTime: coordinationTimeField?.value || "10:00",
             guestCount: guestCountField?.value || "",
             venueOption: venueOption,
             venue: venueField?.value || "",
@@ -2337,6 +2586,17 @@ function restoreBookingDraft() {
 
         if (draft.eventDate && typeof window.setBookingSelectedDate === "function") {
             window.setBookingSelectedDate(draft.eventDate);
+            if (draft.coordinationDate && typeof window.refreshBookingCoordinationSlots === "function") {
+                void window.refreshBookingCoordinationSlots(draft.eventDate, draft.coordinationDate);
+            }
+        }
+
+        const coordinationTimeField = document.getElementById("coordinationTime");
+        if (draft.coordinationTime && coordinationTimeField) {
+            const hasTimeOption = Array.from(coordinationTimeField.options).some((opt) => opt.value === draft.coordinationTime);
+            if (hasTimeOption) {
+                coordinationTimeField.value = draft.coordinationTime;
+            }
         }
 
         const eventTimeField = document.getElementById("eventTime");
@@ -2417,9 +2677,12 @@ function clearAllBookingFields() {
         eventTypeOtherGroup.hidden = true;
     }
 
-    // 2. Reset Date Picker
+    // 2. Reset Date Picker & Office Visit Slots
     if (typeof window.setBookingSelectedDate === "function") {
         window.setBookingSelectedDate("");
+    }
+    if (typeof window.resetBookingCoordinationSelection === "function") {
+        window.resetBookingCoordinationSelection();
     }
 
     // 3. Reset Start Time

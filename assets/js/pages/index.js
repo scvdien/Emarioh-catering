@@ -1302,10 +1302,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const coordCard = document.getElementById("bookingDetailsCoordCard");
         const coordBadge = document.getElementById("bookingDetailsCoordBadge");
         const coordLabelEl = document.getElementById("bookingDetailsCoordLabel");
+        const holdDeadlineEl = document.getElementById("bookingDetailsHoldDeadline");
         const rejectBtn = document.getElementById("bookingDetailsRejectBtn");
         const approveBtn = document.getElementById("bookingDetailsApproveBtn");
         const normalizedBookingStatus = String(bookingStatus || statusClass || "").trim().toLowerCase();
         const numericBookingId = Number.parseInt(bookingId || "0", 10);
+        const reservationExpiresLabel = String(detailSource.dataset.reservationExpiresLabel || "").trim();
 
         if (autoStrip) {
             autoStrip.hidden = normalizedBookingStatus !== "approved";
@@ -1313,19 +1315,29 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (coordCard) {
             const isApproved = normalizedBookingStatus === "approved" && numericBookingId > 0;
-            coordCard.hidden = !isApproved;
-
             const hasCoord = Boolean(coordinationDate && coordinationLabel);
+            const showCoordCard = isApproved || (hasCoord && (normalizedBookingStatus === "pending" || normalizedBookingStatus === "completed"));
+            coordCard.hidden = !showCoordCard;
+
             if (coordBadge) {
-                coordBadge.classList.toggle("bkd-coord-badge--set", hasCoord);
-                coordBadge.classList.toggle("bkd-coord-badge--pending", !hasCoord);
-                coordBadge.textContent = hasCoord ? "Scheduled" : "Not Set";
+                coordBadge.classList.toggle("bkd-coord-badge--set", hasCoord && normalizedBookingStatus !== "pending");
+                coordBadge.classList.toggle("bkd-coord-badge--pending", !hasCoord || normalizedBookingStatus === "pending");
+                coordBadge.textContent = normalizedBookingStatus === "pending" && hasCoord
+                    ? "Requested"
+                    : (hasCoord ? "Scheduled" : "Not Set");
             }
             if (coordLabelEl) {
                 coordLabelEl.textContent = hasCoord
                     ? coordinationLabel
                     : "Not scheduled yet — waiting for client to choose an office visit date.";
                 coordLabelEl.classList.toggle("is-muted", !hasCoord);
+            }
+            if (holdDeadlineEl) {
+                const showHold = isApproved && Boolean(reservationExpiresLabel);
+                holdDeadlineEl.hidden = !showHold;
+                holdDeadlineEl.textContent = showHold
+                    ? `Unpaid hold expires on ${reservationExpiresLabel} (auto-releases event date if no down payment is received).`
+                    : "";
             }
         }
 

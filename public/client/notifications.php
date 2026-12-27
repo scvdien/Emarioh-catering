@@ -5,6 +5,8 @@ require dirname(__DIR__, 2) . '/app/bootstrap.php';
 
 $db = emarioh_db();
 $currentUser = emarioh_require_page_role('client');
+emarioh_sync_expired_unpaid_bookings($db);
+emarioh_sync_due_office_visit_reminders($db);
 $notifications = emarioh_fetch_client_notifications($db, (int) $currentUser['id']);
 $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 

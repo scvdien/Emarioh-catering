@@ -10,7 +10,7 @@ $currentUser = emarioh_require_authenticated_user();
 $role = (string) ($currentUser['role'] ?? '');
 
 if ($role !== 'client') {
-    emarioh_fail('Only the client can schedule or reschedule their office visit.', 403);
+    emarioh_fail('Only the client can schedule their office visit.', 403);
 }
 
 emarioh_ensure_booking_coordination_columns($db);
@@ -38,7 +38,12 @@ if ($status !== 'approved') {
     emarioh_fail('Final coordination can only be scheduled for approved bookings.', 422);
 }
 
-$coordDateObj = DateTimeImmutable::createFromFormat('Y-m-d', $coordDateRaw);
+$existingCoordDate = trim((string) ($booking['coordination_date'] ?? ''));
+if ($existingCoordDate !== '') {
+    emarioh_fail('Your office visit schedule is already fixed and cannot be rescheduled online. Please contact Emarioh Catering Services directly for urgent concerns.', 422);
+}
+
+$coordDateObj = DateTimeImmutable::createFromFormat('!Y-m-d', $coordDateRaw);
 if (!$coordDateObj instanceof DateTimeImmutable || $coordDateObj->format('Y-m-d') !== $coordDateRaw) {
     emarioh_fail('Please select a valid office visit date.', 422);
 }
@@ -49,16 +54,63 @@ if ($coordDateObj < $todayObj) {
 }
 
 $eventDateRaw = trim((string) ($booking['event_date'] ?? ''));
-$eventDateObj = DateTimeImmutable::createFromFormat('Y-m-d', $eventDateRaw);
-if ($eventDateObj instanceof DateTimeImmutable && $coordDateObj >= $eventDateObj) {
-    emarioh_fail('Office visit date must be before your scheduled event date (' . $eventDateObj->format('F j, Y') . ').', 422);
+$eventDateObj = DateTimeImmutable::createFromFormat('!Y-m-d', $eventDateRaw);
+$cutoffDays = emarioh_coordination_min_cutoff_days_before_event();
+if ($eventDateObj instanceof DateTimeImmutable) {
+    $hardMaxDateObj = $eventDateObj->modify('-' . $cutoffDays . ' days');
+    if ($coordDateObj > $hardMaxDateObj) {
+        emarioh_fail(sprintf(
+            'Office visit must be scheduled at least %d days before your event date (latest allowed: %s).',
+            $cutoffDays,
+            $hardMaxDateObj->format('F j, Y')
+        ), 422);
+    }
+}
+
+$amountPaid = max(0.0, (float) ($booking['invoice_amount_paid'] ?? 0));
+$invoiceStatus = strtolower(trim((string) ($booking['invoice_status'] ?? '')));
+$isPaid = $amountPaid > 0.009 || in_array($invoiceStatus, ['approved', 'paid', 'partially_paid'], true);
+$expiresAtRaw = trim((string) ($booking['reservation_expires_at'] ?? ''));
+$capMaxIso = null;
+
+if (!$isPaid && $expiresAtRaw !== '') {
+    $expTs = strtotime($expiresAtRaw);
+    if ($expTs !== false) {
+        $capMaxIso = date('Y-m-d', $expTs);
+        $capDateObj = DateTimeImmutable::createFromFormat('!Y-m-d', $capMaxIso);
+        if ($capDateObj instanceof DateTimeImmutable && $coordDateObj > $capDateObj) {
+            emarioh_fail(
+                'Unpaid reservations must complete their office visit on or before ' . $capDateObj->format('F j, Y') . '. Settle your down payment first to reschedule to a later date.',
+                422
+            );
+        }
+    }
+}
+
+$availability = emarioh_compute_available_coordination_dates(
+    $db,
+    $eventDateRaw,
+    $bookingId,
+    $todayObj->format('Y-m-d'),
+    $capMaxIso,
+    $isPaid ? 8 : 5
+);
+$allowedDateIsos = array_column($availability['dates'] ?? [], 'iso');
+if (!in_array($coordDateRaw, $allowedDateIsos, true)) {
+    emarioh_fail('That office visit date is not available. Please select one of the available office visit dates shown by the system.', 422);
 }
 
 if ($coordTimeRaw === '') {
     emarioh_fail('Please select a preferred office visit time.', 422);
 }
 
-$timeTs = strtotime('1970-01-01 ' . $coordTimeRaw);
+$allowedTimeSlots = array_column(emarioh_coordination_time_slots(), 'value');
+$timeShortCandidate = substr($coordTimeRaw, 0, 5);
+if (!in_array($timeShortCandidate, $allowedTimeSlots, true)) {
+    emarioh_fail('Please select a valid office visit time between 9:00 AM and 5:00 PM.', 422);
+}
+
+$timeTs = strtotime('1970-01-01 ' . $timeShortCandidate . ':00');
 if ($timeTs === false) {
     emarioh_fail('Please select a valid office visit time.', 422);
 }

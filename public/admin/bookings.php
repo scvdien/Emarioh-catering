@@ -154,6 +154,11 @@ function emarioh_render_admin_booking_rows(array $bookings, callable $escape, ar
         $amountDue = max(0.0, (float) ($booking['invoice_amount_due'] ?? 0));
         $amountPaid = max(0.0, (float) ($booking['invoice_amount_paid'] ?? 0));
         $balanceDue = max(0.0, (float) ($booking['invoice_balance_due'] ?? 0));
+        $expiresAtRaw = trim((string) ($booking['reservation_expires_at'] ?? ''));
+        $expiresAtTs = $expiresAtRaw !== '' ? strtotime($expiresAtRaw) : false;
+        $reservationExpiresLabel = ($status === 'approved' && $amountPaid <= 0.009 && $expiresAtTs !== false)
+            ? date('M j, Y', $expiresAtTs)
+            : '';
         $bookingAddons = $bookingAddonsMap[$bookingId] ?? [];
         $addonsTotal = emarioh_calculate_booking_addons_total($bookingAddons);
         $addonsJson = json_encode($bookingAddons, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]';
@@ -164,13 +169,6 @@ function emarioh_render_admin_booking_rows(array $bookings, callable $escape, ar
                 $paymentMeta = '<span class="booking-payment-meta booking-payment-meta--paid"><span class="booking-payment-meta__dot" aria-hidden="true"></span>Fully Paid</span>';
             } elseif ($balanceDue > 0.0001) {
                 $paymentMeta = '<span class="booking-payment-meta booking-payment-meta--balance"><span class="booking-payment-meta__dot" aria-hidden="true"></span>Bal: ₱' . number_format($balanceDue, 2) . '</span>';
-            }
-        } elseif ($status === 'approved') {
-            if ($coordLabel !== '') {
-                $compactCoordLabel = emarioh_admin_compact_coord_label($coordDateRaw, $coordTimeRaw, $coordLabel);
-                $paymentMeta = '<span class="booking-coord-meta booking-coord-meta--set" data-row-coord-meta><i class="bi bi-building-check" aria-hidden="true"></i><span>' . $escape($compactCoordLabel) . '</span></span>';
-            } else {
-                $paymentMeta = '<span class="booking-coord-meta booking-coord-meta--pending" data-row-coord-meta><i class="bi bi-calendar-plus" aria-hidden="true"></i><span>Visit: Not set</span></span>';
             }
         }
 
@@ -211,6 +209,7 @@ function emarioh_render_admin_booking_rows(array $bookings, callable $escape, ar
                 data-coordination-date="' . $escape($coordDateRaw) . '"
                 data-coordination-time="' . $escape($coordTimeShort) . '"
                 data-coordination-label="' . $escape($coordLabel) . '"
+                data-reservation-expires-label="' . $escape($reservationExpiresLabel) . '"
                 data-guest-count="' . $escape($guestCount > 0 ? $guestCount . ' pax' : 'TBA') . '"
                 data-venue-option="' . $escape($venueOptionLabel) . '"
                 data-venue="' . $escape($venueName) . '"
@@ -278,7 +277,7 @@ function emarioh_render_admin_booking_rows(array $bookings, callable $escape, ar
     <title>Emarioh Catering Services Booking Management</title>
     <?= emarioh_render_vendor_head_assets(); ?>
     <link rel="stylesheet" href="assets/css/index.css?v=20261204a">
-    <link rel="stylesheet" href="assets/css/pages/admin-bookings.css?v=20261206h">
+    <link rel="stylesheet" href="assets/css/pages/admin-bookings.css?v=20261227a">
     <link rel="stylesheet" href="assets/css/admin-mobile-notification.css?v=20260710d">
 </head>
 <body class="admin-dashboard-page admin-bookings-page" data-auth-guard="admin">
@@ -492,6 +491,7 @@ function emarioh_render_admin_booking_rows(array $bookings, callable $escape, ar
                         <div class="bkd-coord-card__copy">
                             <span class="bkd-card__title"><i class="bi bi-building-check" aria-hidden="true"></i>Final Coordination (Office Visit)</span>
                             <p class="bkd-coord-value" id="bookingDetailsCoordLabel">Not scheduled yet — waiting for client to choose an office visit date.</p>
+                            <p class="bkd-coord-deadline" id="bookingDetailsHoldDeadline" hidden></p>
                         </div>
                         <span class="bkd-coord-badge bkd-coord-badge--pending" id="bookingDetailsCoordBadge">Not Set</span>
                     </section>
@@ -668,7 +668,7 @@ function emarioh_render_admin_booking_rows(array $bookings, callable $escape, ar
     <?= emarioh_render_vendor_runtime_assets(true); ?>
     <script src="assets/js/auth-api.js"></script>
     <script src="assets/js/logout-confirmation.js"></script>
-    <script src="assets/js/pages/index.js?v=20261206b"></script>
-    <script src="assets/js/pages/admin-bookings.js?v=20261206f"></script>
+    <script src="assets/js/pages/index.js?v=20261227a"></script>
+    <script src="assets/js/pages/admin-bookings.js?v=20261227a"></script>
 </body>
 </html>

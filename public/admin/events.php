@@ -37,26 +37,75 @@ function emarioh_admin_events_time_sort(?string $value): int
     return ((int) date('G', $timestamp) * 60) + (int) date('i', $timestamp);
 }
 
-$scheduleEvents = array_map(static function (array $booking): array {
+function emarioh_admin_events_date_label(?string $value): string
+{
+    $timestamp = strtotime((string) $value);
+    return $timestamp === false ? 'Date pending' : date('M j, Y', $timestamp);
+}
+
+$scheduleEvents = [];
+
+foreach ($scheduleBookings as $booking) {
     $guestCount = (int) ($booking['guest_count'] ?? 0);
     $rawStatus = strtolower(trim((string) ($booking['status'] ?? 'pending_review')));
+    $eventDateRaw = trim((string) ($booking['event_date'] ?? ''));
+    $eventTimeRaw = trim((string) ($booking['event_time'] ?? ''));
+    $eventDateLabel = emarioh_admin_events_date_label($eventDateRaw);
+    $eventTimeLabel = emarioh_admin_events_time_label($eventTimeRaw);
+    $coordDateRaw = trim((string) ($booking['coordination_date'] ?? ''));
+    $coordTimeRaw = trim((string) ($booking['coordination_time'] ?? ''));
+    $coordLabel = emarioh_format_coordination_label($coordDateRaw, $coordTimeRaw);
+    $clientName = (string) ($booking['primary_contact'] ?? 'Client');
+    $mobile = emarioh_format_mobile((string) ($booking['primary_mobile'] ?? ''));
+    $eventType = (string) ($booking['event_type'] ?? 'Event');
+    $packageName = trim((string) ($booking['package_label'] ?? '')) ?: 'Package to follow';
+    $venue = (string) ($booking['venue_name'] ?? 'Venue to follow');
+    $guestsLabel = $guestCount > 0 ? $guestCount . ' pax' : 'TBA';
+    $reference = (string) ($booking['reference'] ?? '');
+    $bookingId = (int) ($booking['id'] ?? 0);
 
-    return [
-        'id' => (int) ($booking['id'] ?? 0),
-        'reference' => (string) ($booking['reference'] ?? ''),
-        'date' => (string) ($booking['event_date'] ?? ''),
-        'time' => emarioh_admin_events_time_label((string) ($booking['event_time'] ?? '')),
-        'timeSort' => emarioh_admin_events_time_sort((string) ($booking['event_time'] ?? '')),
-        'client' => (string) ($booking['primary_contact'] ?? 'Client'),
-        'mobile' => emarioh_format_mobile((string) ($booking['primary_mobile'] ?? '')),
-        'eventType' => (string) ($booking['event_type'] ?? 'Event'),
-        'packageName' => trim((string) ($booking['package_label'] ?? '')) ?: 'Package to follow',
-        'venue' => (string) ($booking['venue_name'] ?? 'Venue to follow'),
-        'guests' => $guestCount > 0 ? $guestCount . ' pax' : 'TBA',
+    $scheduleEvents[] = [
+        'id' => $bookingId,
+        'entryType' => 'event',
+        'reference' => $reference,
+        'date' => $eventDateRaw,
+        'time' => $eventTimeLabel,
+        'timeSort' => emarioh_admin_events_time_sort($eventTimeRaw),
+        'client' => $clientName,
+        'mobile' => $mobile,
+        'eventType' => $eventType,
+        'eventDateLabel' => $eventDateLabel,
+        'packageName' => $packageName,
+        'venue' => $venue,
+        'guests' => $guestsLabel,
         'status' => emarioh_admin_events_status_value($rawStatus),
         'rawStatus' => $rawStatus,
+        'coordinationLabel' => $coordLabel,
     ];
-}, $scheduleBookings);
+
+    if (in_array($rawStatus, ['approved', 'completed'], true) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $coordDateRaw) === 1) {
+        $visitTimeLabel = $coordTimeRaw !== '' ? emarioh_admin_events_time_label($coordTimeRaw) : 'Time to follow';
+        $scheduleEvents[] = [
+            'id' => $bookingId,
+            'entryType' => 'visit',
+            'reference' => $reference,
+            'date' => $coordDateRaw,
+            'time' => $visitTimeLabel,
+            'timeSort' => $coordTimeRaw !== '' ? emarioh_admin_events_time_sort($coordTimeRaw) : 0,
+            'client' => $clientName,
+            'mobile' => $mobile,
+            'eventType' => $eventType,
+            'eventDateLabel' => $eventDateLabel,
+            'eventTimeLabel' => $eventTimeLabel,
+            'packageName' => $packageName,
+            'venue' => $venue,
+            'guests' => $guestsLabel,
+            'status' => 'visit',
+            'rawStatus' => $rawStatus,
+            'coordinationLabel' => $coordLabel,
+        ];
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -66,7 +115,7 @@ $scheduleEvents = array_map(static function (array $booking): array {
     <title>Emarioh Catering Services Booking Calendar</title>
     <?= emarioh_render_vendor_head_assets(); ?>
     <link rel="stylesheet" href="assets/css/index.css?v=20261204a">
-    <link rel="stylesheet" href="assets/css/pages/admin-calendar.css?v=20261204d">
+    <link rel="stylesheet" href="assets/css/pages/admin-calendar.css?v=20261227b">
     <link rel="stylesheet" href="assets/css/admin-mobile-notification.css?v=20260710d">
 </head>
 <body class="admin-dashboard-page admin-events-page" data-schedule-default-filter="all" data-auth-guard="admin">
@@ -149,21 +198,23 @@ $scheduleEvents = array_map(static function (array $booking): array {
                                         <span class="cal-filter-chip__count" id="calCountAll">0</span>
                                     </button>
                                     <button class="cal-filter-chip" type="button" data-schedule-filter="approved" aria-pressed="false">
+                                        <span class="cal-filter-chip__dot cal-filter-chip__dot--booked" aria-hidden="true"></span>
                                         <span>Booked</span>
                                         <span class="cal-filter-chip__count" id="calCountBooked">0</span>
                                     </button>
                                     <button class="cal-filter-chip" type="button" data-schedule-filter="pending" aria-pressed="false">
+                                        <span class="cal-filter-chip__dot cal-filter-chip__dot--pending" aria-hidden="true"></span>
                                         <span>Pending</span>
                                         <span class="cal-filter-chip__count" id="calCountPending">0</span>
+                                    </button>
+                                    <button class="cal-filter-chip" type="button" data-schedule-filter="visit" aria-pressed="false">
+                                        <span class="cal-filter-chip__dot cal-filter-chip__dot--visit" aria-hidden="true"></span>
+                                        <span>Office Visits</span>
+                                        <span class="cal-filter-chip__count" id="calCountVisits">0</span>
                                     </button>
                                 </div>
 
                                 <div class="cal-toolbar__right">
-                                    <div class="cal-legend" aria-label="Calendar legend">
-                                        <span class="cal-legend__item"><span class="cal-legend__dot cal-legend__dot--booked"></span>Booked</span>
-                                        <span class="cal-legend__item"><span class="cal-legend__dot cal-legend__dot--pending"></span>Pending</span>
-                                    </div>
-
                                     <div class="cal-nav-group">
                                         <button class="cal-today-btn" id="scheduleTodayBtn" type="button" hidden>Today</button>
                                         <div class="cal-month-nav" aria-label="Schedule month controls">
@@ -225,6 +276,6 @@ $scheduleEvents = array_map(static function (array $booking): array {
     <script>
         window.EMARIOH_SCHEDULE_EVENTS = <?= json_encode($scheduleEvents, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;
     </script>
-    <script src="assets/js/pages/admin-events.js?v=20261204d"></script>
+    <script src="assets/js/pages/admin-events.js?v=20261227a"></script>
 </body>
 </html>

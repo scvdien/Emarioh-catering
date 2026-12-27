@@ -659,6 +659,114 @@
     gap: 0.7rem;
 }
 
+.coord-form__grid--single {
+    grid-template-columns: minmax(0, 16rem);
+}
+
+.coord-deadline-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.52rem;
+    padding: 0.68rem 0.85rem;
+    border: 1px solid rgba(201, 146, 42, 0.36);
+    border-radius: 0.82rem;
+    background: rgba(255, 249, 235, 0.96);
+    color: #7A5412;
+    font-size: 0.78rem;
+    line-height: 1.48;
+}
+
+.coord-deadline-banner[hidden] {
+    display: none;
+}
+
+.coord-deadline-banner i {
+    flex-shrink: 0;
+    margin-top: 0.12rem;
+    color: #C9922A;
+    font-size: 0.95rem;
+}
+
+.coord-form__slots-wrap {
+    display: grid;
+    gap: 0.42rem;
+}
+
+.coord-form__slots-label {
+    color: #2E2E2E;
+    font-size: 0.76rem;
+    font-weight: 800;
+}
+
+.coord-slots-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr));
+    gap: 0.45rem;
+}
+
+.coord-slot-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.1rem;
+    padding: 0.52rem 0.4rem;
+    border: 1.5px solid #D9CFC0;
+    border-radius: 0.75rem;
+    background: #FFFFFF;
+    color: #2E2E2E;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.coord-slot-btn:hover {
+    border-color: #1F3B2F;
+    background: #F4F8F5;
+}
+
+.coord-slot-btn.is-selected {
+    border-color: #1F3B2F;
+    background: #1F3B2F;
+    color: #F8F3EA;
+    box-shadow: 0 6px 14px rgba(31, 59, 47, 0.16);
+}
+
+.coord-slot-btn__day {
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0.74;
+}
+
+.coord-slot-btn__date {
+    font-size: 0.84rem;
+    font-weight: 800;
+    line-height: 1.15;
+}
+
+.coord-slots-loading,
+.coord-slots-empty {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 0.65rem 0.8rem;
+    border-radius: 0.72rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.coord-slots-loading {
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px dashed #D9CFC0;
+    color: #6B6B6B;
+}
+
+.coord-slots-empty {
+    background: #FFF4F2;
+    border: 1px solid rgba(184, 86, 69, 0.3);
+    color: #9A3E34;
+}
+
 .coord-form__field {
     display: grid;
     gap: 0.32rem;

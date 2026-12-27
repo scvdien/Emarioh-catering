@@ -5982,3 +5982,269 @@ button {
         flex: none;
     }
 }
+
+/* =========================================================
+   System-Suggested Office Visit Picker (Book Event Form)
+   ========================================================= */
+.booking-coord-card {
+    display: grid;
+    gap: 0.85rem;
+    padding: 1.05rem 1.15rem;
+    border: 1.5px solid rgba(31, 59, 47, 0.2);
+    border-radius: 1.1rem;
+    background: linear-gradient(180deg, #FCFDFC 0%, #F4F8F5 100%);
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.booking-coord-card.is-invalid {
+    border-color: #C24D3A;
+    box-shadow: 0 0 0 3px rgba(194, 77, 58, 0.14);
+}
+
+.booking-coord-card__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.6rem;
+}
+
+.booking-coord-card__title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+    color: #1F3B2F;
+    font-size: 0.96rem;
+    font-weight: 800;
+}
+
+.booking-coord-card__title i {
+    color: #B78E34;
+    font-size: 1.02rem;
+}
+
+.booking-coord-card__req {
+    color: #8A6516;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.booking-coord-card__subtitle {
+    margin: 0.22rem 0 0;
+    color: #5D554D;
+    font-size: 0.8rem;
+    line-height: 1.48;
+}
+
+.booking-coord-card__badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.22rem 0.68rem;
+    border-radius: 999px;
+    background: rgba(201, 162, 74, 0.18);
+    color: #845B0E;
+    font-size: 0.72rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.booking-coord-card__badge.is-selected {
+    background: rgba(27, 94, 66, 0.14);
+    color: #154E36;
+}
+
+.booking-coord-placeholder,
+.booking-coord-loading {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.82rem 0.95rem;
+    border: 1px dashed rgba(31, 59, 47, 0.24);
+    border-radius: 0.85rem;
+    background: rgba(255, 255, 255, 0.78);
+    color: #5C554E;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.booking-coord-placeholder i {
+    color: #B78E34;
+    font-size: 1rem;
+}
+
+.booking-coord-placeholder[hidden],
+.booking-coord-loading[hidden],
+.booking-coord-controls[hidden] {
+    display: none;
+}
+
+.booking-coord-controls {
+    display: grid;
+    gap: 0.85rem;
+}
+
+.booking-coord-picker-block {
+    display: grid;
+    gap: 0.45rem;
+}
+
+.booking-coord-label {
+    display: block;
+    color: #3A322C;
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.booking-coord-slots-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+
+.booking-coord-slot-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.14rem;
+    padding: 0.65rem 0.45rem;
+    border: 1.5px solid #DDD4C6;
+    border-radius: 0.85rem;
+    background: #FFFFFF;
+    color: #2D2620;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.booking-coord-slot-btn:hover {
+    border-color: #1F3B2F;
+    background: #F6FBF8;
+    transform: translateY(-1px);
+}
+
+.booking-coord-slot-btn.is-selected {
+    border-color: #1F3B2F;
+    background: #1F3B2F;
+    color: #F8F3EA;
+    box-shadow: 0 8px 18px rgba(31, 59, 47, 0.18);
+}
+
+.booking-coord-slot-btn__day {
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.72;
+}
+
+.booking-coord-slot-btn__date {
+    font-size: 0.9rem;
+    font-weight: 800;
+    line-height: 1.15;
+}
+
+.booking-coord-slot-btn__status {
+    margin-top: 0.1rem;
+    font-size: 0.64rem;
+    font-weight: 700;
+    color: #1B5E42;
+}
+
+.booking-coord-slot-btn.is-selected .booking-coord-slot-btn__status {
+    color: #E7C97B;
+}
+
+.booking-coord-no-slots {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 0.75rem 0.9rem;
+    border-radius: 0.78rem;
+    background: #FFF4F2;
+    border: 1px solid rgba(184, 86, 69, 0.3);
+    color: #9A3E34;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.booking-coord-time-row {
+    display: grid;
+    grid-template-columns: minmax(11.5rem, 14.5rem) minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: stretch;
+}
+
+.booking-coord-time-field {
+    display: grid;
+    align-content: start;
+    gap: 0.35rem;
+    margin: 0;
+}
+
+.booking-coord-time-field .form-select {
+    min-height: 2.65rem;
+    border-radius: 0.78rem;
+    font-size: 0.86rem;
+    font-weight: 700;
+}
+
+.booking-coord-policy-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.52rem;
+    padding: 0.68rem 0.82rem;
+    border: 1px solid rgba(201, 162, 74, 0.32);
+    border-radius: 0.82rem;
+    background: rgba(255, 250, 238, 0.9);
+    color: #6B5326;
+    font-size: 0.76rem;
+    line-height: 1.48;
+}
+
+.booking-coord-policy-note i {
+    flex-shrink: 0;
+    margin-top: 0.12rem;
+    color: #B78E34;
+    font-size: 0.92rem;
+}
+
+.booking-modal-coord-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem 0.9rem;
+    padding: 0.75rem 0.92rem;
+    border: 1px solid rgba(31, 59, 47, 0.2);
+    border-radius: 0.85rem;
+    background: #F4F8F5;
+}
+
+.booking-modal-coord-strip__main {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.booking-modal-coord-strip__main i {
+    color: #1F3B2F;
+    font-size: 1.15rem;
+}
+
+.booking-modal-coord-strip__note {
+    color: #55615A;
+    font-size: 0.74rem;
+    font-weight: 600;
+}
+
+@media (max-width: 767.98px) {
+    .booking-coord-slots-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .booking-coord-time-row {
+        grid-template-columns: 1fr;
+    }
+}

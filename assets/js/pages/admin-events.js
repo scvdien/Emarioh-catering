@@ -8,6 +8,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const countAllEl = document.getElementById("calCountAll");
     const countBookedEl = document.getElementById("calCountBooked");
     const countPendingEl = document.getElementById("calCountPending");
+    const countVisitsEl = document.getElementById("calCountVisits");
 
     const dayModalEl = document.getElementById("calDayModal");
     const dayModalEyebrow = document.getElementById("calDayModalEyebrow");
@@ -22,7 +23,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
     }
 
-    const VISIBLE_STATUSES = new Set(["approved", "pending"]);
+    const VISIBLE_STATUSES = new Set(["approved", "pending", "visit"]);
 
     const rawEvents = Array.isArray(window.EMARIOH_SCHEDULE_EVENTS)
         ? window.EMARIOH_SCHEDULE_EVENTS
@@ -104,6 +105,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function getStatusDisplay(ev) {
+        if (ev.status === "visit") {
+            return { label: "Office Visit", modifier: "visit" };
+        }
         if (ev.status === "pending") {
             return { label: "Pending", modifier: "pending" };
         }
@@ -111,6 +115,22 @@ document.addEventListener("DOMContentLoaded", () => {
             return { label: "Completed", modifier: "booked" };
         }
         return { label: "Booked", modifier: "booked" };
+    }
+
+    function formatDaySummaryText(dayEvents) {
+        if (!dayEvents.length) {
+            return "Open date — no bookings or office visits scheduled";
+        }
+        const visitCount = dayEvents.filter((ev) => ev.status === "visit").length;
+        const bookingCount = dayEvents.length - visitCount;
+        const parts = [];
+        if (bookingCount > 0) {
+            parts.push(`${bookingCount} ${bookingCount === 1 ? "booking" : "bookings"}`);
+        }
+        if (visitCount > 0) {
+            parts.push(`${visitCount} ${visitCount === 1 ? "office visit" : "office visits"}`);
+        }
+        return `${parts.join(" · ")} scheduled`;
     }
 
     function openDayModal(iso) {
@@ -128,9 +148,7 @@ document.addEventListener("DOMContentLoaded", () => {
             dayModalTitle.textContent = formatFullDate(iso);
         }
         if (dayModalSub) {
-            dayModalSub.textContent = dayEvents.length === 0
-                ? "Open date — no bookings scheduled"
-                : `${dayEvents.length} ${dayEvents.length === 1 ? "booking" : "bookings"} scheduled`;
+            dayModalSub.textContent = formatDaySummaryText(dayEvents);
         }
 
         if (!dayEvents.length) {
@@ -138,12 +156,62 @@ document.addEventListener("DOMContentLoaded", () => {
                 <div class="cal-side-empty">
                     <span class="cal-side-empty__icon" aria-hidden="true"><i class="bi bi-calendar-check"></i></span>
                     <h4>Open Date</h4>
-                    <p>No bookings scheduled for ${escapeHtml(formatShortDate(iso))}.</p>
+                    <p>No bookings or office visits scheduled for ${escapeHtml(formatShortDate(iso))}.</p>
                 </div>
             `;
         } else {
             dayModalList.innerHTML = dayEvents.map((ev) => {
                 const statusInfo = getStatusDisplay(ev);
+                if (ev.status === "visit") {
+                    const eventSummary = [ev.eventType, ev.eventDateLabel, ev.guests]
+                        .filter(Boolean)
+                        .map((part) => escapeHtml(part))
+                        .join(" · ");
+                    return `
+                        <article class="cal-agenda-card cal-agenda-card--visit">
+                            <div class="cal-agenda-card__top">
+                                <span class="cal-ref-text">${escapeHtml(ev.reference || "Booking")}</span>
+                                <span class="cal-status-pill cal-status-pill--visit">
+                                    <i class="bi bi-building-check" aria-hidden="true"></i>
+                                    <span>Office Visit</span>
+                                </span>
+                            </div>
+                            <h3 class="cal-agenda-card__title">Client Office Visit</h3>
+                            <p class="cal-agenda-card__client">${escapeHtml(ev.client)}${ev.mobile ? ` · ${escapeHtml(ev.mobile)}` : ""}</p>
+                            <div class="cal-agenda-meta">
+                                <div class="cal-agenda-meta__row">
+                                    <i class="bi bi-clock" aria-hidden="true"></i>
+                                    <span>Visit Time: <strong>${escapeHtml(ev.time)}</strong></span>
+                                </div>
+                                <div class="cal-agenda-meta__row">
+                                    <i class="bi bi-stars" aria-hidden="true"></i>
+                                    <span>Event: <strong>${eventSummary}</strong></span>
+                                </div>
+                                <div class="cal-agenda-meta__row">
+                                    <i class="bi bi-journal-richtext" aria-hidden="true"></i>
+                                    <span>${escapeHtml(ev.packageName)}</span>
+                                </div>
+                            </div>
+                            <div class="cal-agenda-card__foot">
+                                <span></span>
+                                <a class="cal-open-link" href="admin-bookings.php">
+                                    <span>Open Bookings</span>
+                                    <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                                </a>
+                            </div>
+                        </article>
+                    `;
+                }
+
+                const visitRowHtml = ev.coordinationLabel
+                    ? `
+                        <div class="cal-agenda-meta__row">
+                            <i class="bi bi-building-check" aria-hidden="true"></i>
+                            <span>Office Visit: <strong>${escapeHtml(ev.coordinationLabel)}</strong></span>
+                        </div>
+                    `
+                    : "";
+
                 return `
                     <article class="cal-agenda-card">
                         <div class="cal-agenda-card__top">
@@ -165,6 +233,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 <i class="bi bi-geo-alt" aria-hidden="true"></i>
                                 <span>${escapeHtml(ev.venue)}</span>
                             </div>
+                            ${visitRowHtml}
                         </div>
                         <div class="cal-agenda-card__foot">
                             <span></span>
@@ -194,10 +263,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const monthAll = getMonthEvents(true);
         const monthBooked = monthAll.filter((ev) => ev.status === "approved").length;
         const monthPending = monthAll.filter((ev) => ev.status === "pending").length;
+        const monthVisits = monthAll.filter((ev) => ev.status === "visit").length;
 
         if (countAllEl) countAllEl.textContent = String(monthAll.length);
         if (countBookedEl) countBookedEl.textContent = String(monthBooked);
         if (countPendingEl) countPendingEl.textContent = String(monthPending);
+        if (countVisitsEl) countVisitsEl.textContent = String(monthVisits);
 
         filterButtons.forEach((btn) => {
             const isSelected = btn.dataset.scheduleFilter === activeFilter;
@@ -249,6 +320,14 @@ document.addEventListener("DOMContentLoaded", () => {
             if (isToday) classes.push("cal-cell--today");
 
             const visibleChips = dayEvents.slice(0, 2).map((ev) => {
+                if (ev.status === "visit") {
+                    return `
+                        <span class="cal-event-chip cal-event-chip--visit" title="${escapeHtml(`Office Visit — ${ev.client} (${ev.time}) · ${ev.eventType}`)}">
+                            <span class="cal-event-chip__title"><i class="bi bi-building-check" aria-hidden="true"></i><span>Office Visit</span></span>
+                            <span class="cal-event-chip__sub">${escapeHtml(ev.client)} · ${escapeHtml(ev.time)}</span>
+                        </span>
+                    `;
+                }
                 const mod = ev.status === "pending" ? "pending" : "booked";
                 return `
                     <span class="cal-event-chip cal-event-chip--${mod}" title="${escapeHtml(`${ev.eventType} — ${ev.client} (${ev.time})`)}">
@@ -267,7 +346,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     type="button"
                     class="${classes.join(" ")}"
                     ${isOutside ? "disabled tabindex=\"-1\"" : `data-cal-date="${iso}"`}
-                    aria-label="${escapeHtml(formatFullDate(iso))}${dayEvents.length ? `, ${dayEvents.length} bookings` : ""}"
+                    aria-label="${escapeHtml(formatFullDate(iso))}${dayEvents.length ? `, ${escapeHtml(formatDaySummaryText(dayEvents))}` : ""}"
                 >
                     <span class="cal-cell__top">
                         <span class="cal-cell__num">${cellDate.getDate()}</span>

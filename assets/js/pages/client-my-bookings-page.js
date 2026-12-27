@@ -21,22 +21,25 @@ document.addEventListener("DOMContentLoaded", () => {
     const summaryModalAddonsTotal = document.getElementById("summaryModalAddonsTotal");
     const coordCard = document.getElementById("summaryModalCoordinationCard");
     const coordStatusBadge = document.getElementById("coordinationStatusBadge");
+    const coordDeadlineBanner = document.getElementById("coordinationDeadlineBanner");
+    const coordDeadlineText = document.getElementById("coordinationDeadlineText");
     const coordScheduledView = document.getElementById("coordinationScheduledView");
     const coordScheduledLabel = document.getElementById("coordinationScheduledLabel");
     const coordPassRef = document.getElementById("coordinationPassRef");
-    const coordEditBtn = document.getElementById("coordinationEditBtn");
     const coordDownloadSlipBtn = document.getElementById("coordinationDownloadSlipBtn");
     const coordForm = document.getElementById("coordinationScheduleForm");
     const coordBookingIdInput = document.getElementById("coordinationBookingId");
     const coordDateInput = document.getElementById("coordinationDateInput");
+    const coordDateSlots = document.getElementById("coordinationDateSlots");
     const coordTimeInput = document.getElementById("coordinationTimeInput");
     const coordDateHint = document.getElementById("coordinationDateHint");
     const coordSaveBtn = document.getElementById("coordinationSaveBtn");
-    const coordCancelBtn = document.getElementById("coordinationCancelBtn");
     const coordFeedback = document.getElementById("coordinationFeedback");
     const summaryDownloadPdfBtn = document.getElementById("summaryModalDownloadPdfBtn");
     let pendingCancellation = null;
     let activeViewButton = null;
+    let coordSlotsFetchSeq = 0;
+    let loadedCoordSlots = [];
 
     if (!bookingSection || !confirmButton) {
         return;
@@ -74,36 +77,112 @@ document.addEventListener("DOMContentLoaded", () => {
         coordFeedback.hidden = !message;
     };
 
-    const computeMaxCoordIso = (eventDateIso) => {
-        if (!eventDateIso || !/^\d{4}-\d{2}-\d{2}$/.test(eventDateIso)) {
-            return "";
-        }
-        const [y, m, d] = eventDateIso.split("-").map(Number);
-        const eventDt = new Date(y, m - 1, d);
-        if (Number.isNaN(eventDt.getTime())) {
-            return "";
-        }
-        eventDt.setDate(eventDt.getDate() - 1);
-        return toIsoDate(eventDt);
-    };
+    const escapeHtmlText = (value) => String(value || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
 
-    const syncCoordCardUI = (viewButton, forceEditForm = false) => {
-        if (!coordCard || !viewButton) return;
-        const data = viewButton.dataset;
-        const isApproved = String(data.bookingStatus || "").trim().toLowerCase() === "approved";
+    const renderCoordSlotButtons = (dates, selectedIso = "") => {
+        loadedCoordSlots = Array.isArray(dates) ? dates : [];
+        if (!coordDateSlots || !coordDateInput) return;
 
-        coordCard.hidden = !isApproved;
-        setCoordFeedback("");
+        const validSet = new Set(loadedCoordSlots.map((item) => item.iso));
+        const activeIso = selectedIso && validSet.has(selectedIso)
+            ? selectedIso
+            : (loadedCoordSlots[0]?.iso || "");
+        coordDateInput.value = activeIso;
 
-        if (!isApproved) {
+        if (!loadedCoordSlots.length) {
+            coordDateSlots.innerHTML = `<p class="coord-slots-empty">No available office visit dates remain before the 3-day preparation cutoff. Please contact our office directly for urgent coordination.</p>`;
+            if (coordTimeInput) coordTimeInput.disabled = true;
+            if (coordSaveBtn) coordSaveBtn.disabled = true;
             return;
         }
 
+        if (coordTimeInput) coordTimeInput.disabled = false;
+        if (coordSaveBtn) coordSaveBtn.disabled = false;
+
+        coordDateSlots.innerHTML = loadedCoordSlots.map((item) => {
+            const isSelected = item.iso === activeIso;
+            return `
+                <button
+                    type="button"
+                    class="coord-slot-btn${isSelected ? " is-selected" : ""}"
+                    data-coord-resched-slot="${escapeHtmlText(item.iso)}"
+                    role="radio"
+                    aria-checked="${isSelected ? "true" : "false"}"
+                    title="${escapeHtmlText(item.full_label || item.iso)}"
+                >
+                    <span class="coord-slot-btn__day">${escapeHtmlText(item.weekday || "")}</span>
+                    <strong class="coord-slot-btn__date">${escapeHtmlText(item.short_label || item.iso)}</strong>
+                </button>
+            `;
+        }).join("");
+    };
+
+    const loadCoordSlotsForBooking = async (bookingId, eventDateIso, preferredDateIso = "") => {
+        if (!coordDateSlots || !coordDateInput) return;
+        coordSlotsFetchSeq += 1;
+        const mySeq = coordSlotsFetchSeq;
+
+        coordDateSlots.innerHTML = `<p class="coord-slots-loading"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Loading available office visit dates...</p>`;
+        if (coordSaveBtn) coordSaveBtn.disabled = true;
+
+        try {
+            const rawUrl = `api/bookings/coordination-slots.php?booking_id=${encodeURIComponent(bookingId)}&event_date=${encodeURIComponent(eventDateIso)}`;
+            const resolvedUrl = window.EmariohRuntime?.resolveUrl
+                ? window.EmariohRuntime.resolveUrl(rawUrl)
+                : rawUrl;
+            const response = await fetch(resolvedUrl, {
+                method: "GET",
+                headers: { Accept: "application/json" },
+                credentials: "same-origin"
+            });
+            const payload = await response.json();
+            if (mySeq !== coordSlotsFetchSeq) return;
+            if (!response.ok || payload?.ok === false) {
+                throw new Error(payload?.message || "Could not load available visit dates.");
+            }
+
+            renderCoordSlotButtons(payload.dates || [], preferredDateIso);
+
+            if (coordDateHint) {
+                if (payload.is_unpaid_capped && payload.reservation_expires_label) {
+                    coordDateHint.textContent = `Unpaid hold deadline: ${payload.reservation_expires_label}. Choose your office visit date carefully — once confirmed, the schedule is fixed.`;
+                } else if (payload.hard_max_label) {
+                    coordDateHint.textContent = `System-available dates up to ${payload.hard_max_label} (at least ${payload.cutoff_days || 3} days before your event). Once confirmed, the office visit schedule is fixed.`;
+                } else {
+                    coordDateHint.textContent = "Office visits must be scheduled at least 3 days before your event date and are fixed once confirmed.";
+                }
+            }
+        } catch (error) {
+            if (mySeq !== coordSlotsFetchSeq) return;
+            coordDateSlots.innerHTML = `<p class="coord-slots-empty">${escapeHtmlText(error?.message || "Could not load available office visit dates.")}</p>`;
+            if (coordSaveBtn) coordSaveBtn.disabled = true;
+        }
+    };
+
+    const syncCoordCardUI = (viewButton) => {
+        if (!coordCard || !viewButton) return;
+        const data = viewButton.dataset;
+        const bookingStatus = String(data.bookingStatus || "").trim().toLowerCase();
+        const isApproved = bookingStatus === "approved";
+        const isPending = bookingStatus === "pending_review";
         const coordDate = String(data.coordinationDate || "").trim();
         const coordTime = String(data.coordinationTime || "").trim();
         const coordLabel = String(data.coordinationLabel || "").trim();
         const eventDateIso = String(data.eventDateIso || "").trim();
+        const expiresLabel = String(data.reservationExpiresLabel || "").trim();
+        const amountPaidNum = Number.parseFloat(String(data.amountPaid || "0").replace(/,/g, "")) || 0;
         const hasSchedule = Boolean(coordDate && coordLabel);
+
+        coordCard.hidden = !isApproved && !(isPending && hasSchedule);
+        setCoordFeedback("");
+
+        if (coordCard.hidden) {
+            return;
+        }
 
         if (coordPassRef) {
             coordPassRef.textContent = data.reference || "-";
@@ -112,48 +191,30 @@ document.addEventListener("DOMContentLoaded", () => {
             coordBookingIdInput.value = data.bookingId || "";
         }
 
-        const todayIso = toIsoDate(new Date());
-        const maxIso = computeMaxCoordIso(eventDateIso);
-        const canStillSchedule = !maxIso || maxIso >= todayIso;
-
-        if (coordDateInput) {
-            coordDateInput.min = todayIso;
-            if (maxIso && maxIso >= todayIso) {
-                coordDateInput.max = maxIso;
-            } else {
-                coordDateInput.removeAttribute("max");
+        if (coordDeadlineBanner && coordDeadlineText) {
+            const showDeadline = isApproved && amountPaidNum <= 0.009 && Boolean(expiresLabel);
+            coordDeadlineBanner.hidden = !showDeadline;
+            if (showDeadline) {
+                coordDeadlineText.innerHTML = `<strong>Reservation Hold Deadline:</strong> Settle your down payment online or during your office visit on or before <strong>${escapeHtmlText(expiresLabel)}</strong> to lock your event date. Unpaid bookings automatically expire after this date.`;
             }
-            coordDateInput.value = coordDate || (canStillSchedule ? todayIso : "");
-            coordDateInput.disabled = !canStillSchedule;
         }
 
         if (coordTimeInput) {
             const matchingOption = Array.from(coordTimeInput.options).some((opt) => opt.value === coordTime);
             coordTimeInput.value = matchingOption ? coordTime : "10:00";
-            coordTimeInput.disabled = !canStillSchedule;
-        }
-
-        if (coordSaveBtn) {
-            coordSaveBtn.disabled = !canStillSchedule;
-        }
-
-        if (coordDateHint) {
-            if (!canStillSchedule) {
-                coordDateHint.textContent = "Your event is today or has already passed. Please contact our office directly for urgent coordination.";
-            } else if (maxIso) {
-                coordDateHint.textContent = `Available dates: up to ${formatReadableIsoDate(maxIso)} (before your event).`;
-            } else {
-                coordDateHint.textContent = "Must be before your scheduled event date.";
-            }
         }
 
         if (coordStatusBadge) {
-            coordStatusBadge.classList.toggle("coord-status-badge--set", hasSchedule);
-            coordStatusBadge.classList.toggle("coord-status-badge--pending", !hasSchedule);
-            coordStatusBadge.textContent = hasSchedule ? "Scheduled" : "Not Scheduled Yet";
+            coordStatusBadge.classList.toggle("coord-status-badge--set", hasSchedule && isApproved);
+            coordStatusBadge.classList.toggle("coord-status-badge--pending", !hasSchedule || isPending);
+            coordStatusBadge.textContent = isPending
+                ? "Pending Approval"
+                : (hasSchedule ? "Scheduled (Fixed)" : "Not Scheduled Yet");
         }
 
-        const showForm = forceEditForm || !hasSchedule;
+        // One-time schedule picker only for legacy approved bookings with no office visit set yet.
+        // Once scheduled, office visit dates are fixed and cannot be rescheduled online.
+        const showForm = isApproved && !hasSchedule;
 
         if (coordScheduledView) {
             coordScheduledView.hidden = showForm || !hasSchedule;
@@ -162,7 +223,7 @@ document.addEventListener("DOMContentLoaded", () => {
             coordScheduledLabel.textContent = hasSchedule ? coordLabel : "-";
         }
         if (coordDownloadSlipBtn) {
-            const canDownloadSlip = Boolean(data.bookingId) && hasSchedule;
+            const canDownloadSlip = isApproved && Boolean(data.bookingId) && hasSchedule;
             coordDownloadSlipBtn.hidden = !canDownloadSlip;
             if (canDownloadSlip) {
                 const slipPath = `api/bookings/download-pass.php?booking_id=${encodeURIComponent(data.bookingId)}`;
@@ -176,8 +237,9 @@ document.addEventListener("DOMContentLoaded", () => {
         if (coordForm) {
             coordForm.hidden = !showForm;
         }
-        if (coordCancelBtn) {
-            coordCancelBtn.hidden = !hasSchedule;
+
+        if (showForm && data.bookingId && eventDateIso) {
+            void loadCoordSlotsForBooking(data.bookingId, eventDateIso, "");
         }
     };
 
@@ -211,12 +273,6 @@ document.addEventListener("DOMContentLoaded", () => {
         pill.classList.add("coord-row-pill--set");
         pill.innerHTML = `<i class="bi bi-building-check" aria-hidden="true"></i><span>Visit: ${escapeHtmlText(compactLabel)}</span>`;
     };
-
-    const escapeHtmlText = (value) => String(value || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
 
     const renderSummaryAddons = (rawAddonsJson, rawAddonsTotal) => {
         if (!summaryModalAddonsWrap || !summaryModalAddonsList) return;
@@ -437,7 +493,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
             }
 
-            syncCoordCardUI(viewButton, false);
+            syncCoordCardUI(viewButton);
 
             if (summaryModal) {
                 summaryModal.show();
@@ -489,15 +545,12 @@ document.addEventListener("DOMContentLoaded", () => {
         await submitBookingCancellation(pendingCancellation, confirmButton);
     });
 
-    coordEditBtn?.addEventListener("click", () => {
-        if (!activeViewButton) return;
-        syncCoordCardUI(activeViewButton, true);
-        coordDateInput?.focus();
-    });
-
-    coordCancelBtn?.addEventListener("click", () => {
-        if (!activeViewButton) return;
-        syncCoordCardUI(activeViewButton, false);
+    coordDateSlots?.addEventListener("click", (event) => {
+        const slotBtn = event.target.closest("[data-coord-resched-slot]");
+        if (!slotBtn) return;
+        const chosenIso = String(slotBtn.dataset.coordReschedSlot || "").trim();
+        if (!chosenIso) return;
+        renderCoordSlotButtons(loadedCoordSlots, chosenIso);
     });
 
     coordForm?.addEventListener("submit", async (event) => {
@@ -515,8 +568,8 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
         if (!coordinationDate) {
-            setCoordFeedback("Please choose your preferred office visit date.", "error");
-            coordDateInput?.focus();
+            setCoordFeedback("Please choose one of the available office visit dates.", "error");
+            coordDateSlots?.scrollIntoView({ behavior: "smooth", block: "center" });
             return;
         }
         if (!coordinationTime) {
@@ -542,7 +595,7 @@ document.addEventListener("DOMContentLoaded", () => {
             activeViewButton.dataset.coordinationLabel = payload.coordination_label || `${coordinationDate} | ${coordinationTime}`;
 
             updateBookingRowCoordPill(activeViewButton, activeViewButton.dataset.coordinationLabel);
-            syncCoordCardUI(activeViewButton, false);
+            syncCoordCardUI(activeViewButton);
             setCoordFeedback(payload.message || "Office visit schedule saved.", "success");
         } catch (error) {
             setCoordFeedback(

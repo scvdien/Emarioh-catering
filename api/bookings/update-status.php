@@ -78,6 +78,7 @@ if ($role === 'client') {
 }
 
 try {
+    emarioh_ensure_booking_coordination_columns($db);
     $db->beginTransaction();
 
     if ($role === 'client') {
@@ -104,20 +105,30 @@ try {
 
         emarioh_cancel_payment_invoice_for_booking($db, $bookingId, (int) $currentUser['id']);
     } else {
+        $reservationExpiresAt = $nextStatus === 'approved'
+            ? emarioh_compute_booking_reservation_deadline($booking)
+            : null;
+
         $db->prepare('
             UPDATE booking_requests
             SET status = :status,
                 reviewed_at = CASE WHEN reviewed_at IS NULL THEN NOW() ELSE reviewed_at END,
                 reviewed_by_user_id = COALESCE(reviewed_by_user_id, :reviewed_by_user_id),
                 approved_at = CASE WHEN :status = "approved" THEN NOW() ELSE approved_at END,
+                reservation_expires_at = CASE WHEN :status = "approved" THEN :reservation_expires_at ELSE reservation_expires_at END,
                 rejected_at = CASE WHEN :status = "rejected" THEN NOW() ELSE rejected_at END,
                 completed_at = CASE WHEN :status = "completed" THEN NOW() ELSE completed_at END
             WHERE id = :id
         ')->execute([
             ':status' => $nextStatus,
             ':reviewed_by_user_id' => (int) $currentUser['id'],
+            ':reservation_expires_at' => $reservationExpiresAt,
             ':id' => $bookingId,
         ]);
+
+        $deadlineLabel = $reservationExpiresAt !== null && strtotime($reservationExpiresAt) !== false
+            ? date('M j, Y', strtotime($reservationExpiresAt))
+            : '';
 
         $statusTitles = [
             'approved' => 'Booking approved',
@@ -125,7 +136,9 @@ try {
             'completed' => 'Event completed',
         ];
         $statusDescriptions = [
-            'approved' => 'Admin approved this booking request and moved it forward for coordination.',
+            'approved' => $deadlineLabel !== ''
+                ? "Admin approved your booking. Please complete your office visit and down payment on or before {$deadlineLabel} to lock your event date."
+                : 'Admin approved this booking request and moved it forward for coordination.',
             'rejected' => 'Admin rejected this booking request during review.',
             'completed' => 'Event was successfully conducted and marked completed by admin.',
         ];
@@ -174,6 +187,20 @@ if ($role === 'client') {
         $cancelledBooking = emarioh_find_booking_by_id($db, $bookingId);
         if ($cancelledBooking !== null) {
             emarioh_create_admin_client_cancelled_notification($db, $cancelledBooking, (string) ($currentUser['full_name'] ?? 'Client'));
+            $cancelClientName = trim((string) ($currentUser['full_name'] ?? $cancelledBooking['primary_contact'] ?? 'Client'));
+            $cancelEventType = trim((string) ($cancelledBooking['event_type'] ?? 'Event'));
+            $cancelRef = trim((string) ($cancelledBooking['reference'] ?? ('BK-' . $bookingId)));
+            $cancelDateLabel = emarioh_booking_sms_date_label($cancelledBooking);
+            emarioh_send_admin_booking_sms(
+                $db,
+                $cancelledBooking,
+                "Emarioh Admin: {$cancelClientName} cancelled {$cancelEventType} booking ({$cancelRef}) for {$cancelDateLabel}. The date is now open again.",
+                [
+                    'trigger_label' => 'Admin client cancelled alert',
+                    'source_label' => 'Booking Cancellation',
+                    'dedupe' => true,
+                ]
+            );
         }
     } catch (Throwable $throwable) {
         // Silently log
@@ -197,9 +224,13 @@ emarioh_fast_success([
 // Send the SMS notification to the customer asynchronously in the background
 if ($role === 'admin') {
     try {
-        $booking['id'] = $bookingId;
-        $booking['status'] = $nextStatus;
-        emarioh_send_booking_status_sms($db, $booking, $nextStatus);
+        $freshBooking = emarioh_find_booking_by_id($db, $bookingId);
+        if ($freshBooking === null) {
+            $freshBooking = $booking;
+            $freshBooking['id'] = $bookingId;
+            $freshBooking['status'] = $nextStatus;
+        }
+        emarioh_send_booking_status_sms($db, $freshBooking, $nextStatus);
     } catch (Throwable $throwable) {
         // Handled silently in background
     }

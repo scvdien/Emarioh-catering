@@ -34,6 +34,8 @@ $packageCatalogJson = json_encode(
     JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
 ) ?: '[]';
 $bookingAddonCatalog = emarioh_booking_addon_catalog();
+$coordinationTimeSlots = emarioh_coordination_time_slots();
+$coordinationCutoffDays = emarioh_coordination_min_cutoff_days_before_event();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -338,6 +340,57 @@ $bookingAddonCatalog = emarioh_booking_addon_catalog();
                                                 <p>The in-house venue request will be checked for availability during review.</p>
                                             </div>
                                         </div>
+
+                                        <!-- System-Suggested Early Office Visit Schedule (Option 1) -->
+                                        <div class="booking-field booking-field--full">
+                                            <div class="booking-coord-card" id="bookingCoordinationSection" data-cutoff-days="<?= (int) $coordinationCutoffDays ?>">
+                                                <div class="booking-coord-card__head">
+                                                    <div>
+                                                        <h3 class="booking-coord-card__title">
+                                                            <i class="bi bi-building-check" aria-hidden="true"></i>
+                                                            <span>Office Visit Schedule <span class="booking-coord-card__req">(Required)</span></span>
+                                                        </h3>
+                                                        <p class="booking-coord-card__subtitle">
+                                                            Choose from our available early office visit dates for menu tasting, add-on pricing, and down payment (at least <?= (int) $coordinationCutoffDays ?> days before your event).
+                                                        </p>
+                                                    </div>
+                                                    <span class="booking-coord-card__badge" id="bookingCoordBadge">Choose Event Date</span>
+                                                </div>
+
+                                                <div class="booking-coord-placeholder" id="bookingCoordEmptyPrompt">
+                                                    <i class="bi bi-calendar2-week" aria-hidden="true"></i>
+                                                    <span>Select your <strong>Event Date</strong> above to load available office visit dates.</span>
+                                                </div>
+
+                                                <div class="booking-coord-loading" id="bookingCoordLoading" hidden>
+                                                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                                    <span>Checking available office visit dates...</span>
+                                                </div>
+
+                                                <div class="booking-coord-controls" id="bookingCoordControls" hidden>
+                                                    <input id="coordinationDate" name="coordinationDate" type="hidden">
+                                                    <div class="booking-coord-picker-block">
+                                                        <span class="booking-coord-label">Available Office Visit Dates</span>
+                                                        <div class="booking-coord-slots-grid" id="bookingCoordDateSlots" role="radiogroup" aria-label="Available office visit dates"></div>
+                                                    </div>
+
+                                                    <div class="booking-coord-time-row">
+                                                        <label class="booking-coord-time-field" for="coordinationTime">
+                                                            <span class="booking-coord-label">Preferred Visit Time</span>
+                                                            <select id="coordinationTime" name="coordinationTime" class="form-select" required>
+                                                                <?php foreach ($coordinationTimeSlots as $slot): ?>
+                                                                    <option value="<?= $escape($slot['value']) ?>"<?= $slot['value'] === '10:00' ? ' selected' : '' ?>><?= $escape($slot['label']) ?></option>
+                                                                <?php endforeach; ?>
+                                                            </select>
+                                                        </label>
+                                                        <div class="booking-coord-policy-note" id="bookingCoordHint">
+                                                            <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
+                                                            <span><strong>Reservation Hold Policy:</strong> Once approved, settle your down payment online or during your office visit to permanently lock your event date. Unpaid reservations automatically expire after the visit deadline so the date can be reopened.</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
 
@@ -507,6 +560,18 @@ $bookingAddonCatalog = emarioh_booking_addon_catalog();
                                 <strong class="modal-preview-val" id="modalPreviewVenue">Own venue</strong>
                             </div>
                         </div>
+                    </div>
+
+                    <!-- Office Visit Recap Strip -->
+                    <div class="booking-modal-coord-strip mb-3" id="modalPreviewCoordBanner">
+                        <div class="booking-modal-coord-strip__main">
+                            <i class="bi bi-building-check" aria-hidden="true"></i>
+                            <div>
+                                <span class="modal-preview-label">Scheduled Office Visit</span>
+                                <strong class="modal-preview-val" id="modalPreviewCoordination">Not selected yet</strong>
+                            </div>
+                        </div>
+                        <span class="booking-modal-coord-strip__note">Settle down payment online or during your visit after approval to lock your date.</span>
                     </div>
 
                     <!-- Package & Rate Overview Card -->

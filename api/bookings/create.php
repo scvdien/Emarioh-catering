@@ -8,6 +8,7 @@ emarioh_require_method('POST');
 $db = emarioh_db();
 $currentUser = emarioh_require_role('client');
 $data = emarioh_request_data();
+emarioh_ensure_booking_coordination_columns($db);
 emarioh_ensure_booking_addons_table($db);
 
 $blockingBooking = emarioh_find_client_active_upcoming_booking($db, (int) $currentUser['id']);
@@ -25,6 +26,8 @@ if ($blockingBooking !== null) {
 $eventType = emarioh_normalize_name((string) ($data['event_type'] ?? ''));
 $eventDateValue = trim((string) ($data['event_date'] ?? ''));
 $eventTimeValue = trim((string) ($data['event_time'] ?? ''));
+$coordinationDateValue = trim((string) ($data['coordination_date'] ?? ''));
+$coordinationTimeValue = trim((string) ($data['coordination_time'] ?? ''));
 $guestCount = (int) ($data['guest_count'] ?? 0);
 $venueOption = strtolower(trim((string) ($data['venue_option'] ?? 'own')));
 $venueName = emarioh_normalize_name((string) ($data['venue_name'] ?? ''));
@@ -76,6 +79,25 @@ $eventTime = DateTimeImmutable::createFromFormat('H:i', $eventTimeValue);
 if (!$eventTime || $eventTime->format('H:i') !== $eventTimeValue) {
     emarioh_fail('Please choose a valid event start time.');
 }
+
+$coordAvailability = emarioh_compute_available_coordination_dates($db, $eventDateValue);
+$allowedCoordDates = array_column($coordAvailability['dates'] ?? [], 'iso');
+$allowedCoordTimes = array_column(emarioh_coordination_time_slots(), 'value');
+
+if ($allowedCoordDates === []) {
+    emarioh_fail('No office visit dates are available before this event date. Please choose a slightly later event date.', 422);
+}
+
+if ($coordinationDateValue === '' || !in_array($coordinationDateValue, $allowedCoordDates, true)) {
+    emarioh_fail('Please choose one of the available office visit dates provided by the system (at least ' . emarioh_coordination_min_cutoff_days_before_event() . ' days before your event).', 422);
+}
+
+$normalizedCoordTimeShort = substr($coordinationTimeValue, 0, 5);
+if ($normalizedCoordTimeShort === '' || !in_array($normalizedCoordTimeShort, $allowedCoordTimes, true)) {
+    emarioh_fail('Please choose a valid office visit time between 9:00 AM and 5:00 PM.', 422);
+}
+$normalizedCoordTimeSql = $normalizedCoordTimeShort . ':00';
+$formattedCoordLabel = emarioh_format_coordination_label($coordinationDateValue, $normalizedCoordTimeSql);
 
 if ($packageSelectionValue === '' || $packageLabel === '') {
     emarioh_fail('Please choose a package before submitting your request.');
@@ -171,6 +193,8 @@ try {
             event_type,
             event_date,
             event_time,
+            coordination_date,
+            coordination_time,
             guest_count,
             venue_option,
             venue_name,
@@ -194,6 +218,8 @@ try {
             :event_type,
             :event_date,
             :event_time,
+            :coordination_date,
+            :coordination_time,
             :guest_count,
             :venue_option,
             :venue_name,
@@ -218,6 +244,8 @@ try {
         ':event_type' => $eventType,
         ':event_date' => $eventDateValue,
         ':event_time' => $eventTimeValue . ':00',
+        ':coordination_date' => $coordinationDateValue,
+        ':coordination_time' => $normalizedCoordTimeSql,
         ':guest_count' => $guestCount,
         ':venue_option' => $venueOption,
         ':venue_name' => $venueName,
@@ -250,10 +278,15 @@ try {
         null,
         'pending_review',
         'Booking request submitted',
-        sprintf(
-            'Your booking request for %s on %s was submitted and is pending review.',
-            $eventType,
-            $eventDate->format('F j, Y')
+        substr(
+            sprintf(
+                'Your booking request for %s on %s was submitted (Office visit: %s) and is pending review.',
+                $eventType,
+                $eventDate->format('F j, Y'),
+                $formattedCoordLabel !== '' ? $formattedCoordLabel : $coordinationDateValue
+            ),
+            0,
+            255
         ),
         $eventNotes === '' ? null : $eventNotes
     );
@@ -295,7 +328,7 @@ emarioh_fast_success([
 ], 201);
 
 // Customer browser is now redirecting to My Bookings.
-// Send the confirmation SMS asynchronously in the background.
+// Send confirmation SMS to client and alert SMS to admin asynchronously in the background.
 if ($createdBooking !== null) {
     try {
         emarioh_send_booking_sms_template(
@@ -309,6 +342,23 @@ if ($createdBooking !== null) {
         );
     } catch (Throwable $throwable) {
         // Keep SMS failure silent in background
+    }
+
+    try {
+        $adminAlertEventDate = emarioh_booking_sms_date_label($createdBooking);
+        $adminAlertVisit = $formattedCoordLabel !== '' ? $formattedCoordLabel : $coordinationDateValue;
+        emarioh_send_admin_booking_sms(
+            $db,
+            $createdBooking,
+            "Emarioh Admin: New {$eventType} booking ({$reference}) from {$primaryContact} for {$adminAlertEventDate}. Office Visit: {$adminAlertVisit}.",
+            [
+                'trigger_label' => 'Admin new booking alert',
+                'source_label' => 'Booking Submission',
+                'dedupe' => true,
+            ]
+        );
+    } catch (Throwable $throwable) {
+        // Keep admin SMS failure silent in background
     }
 }
 

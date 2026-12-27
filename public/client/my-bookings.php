@@ -158,6 +158,11 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
         $coordTimeRaw = trim((string) ($booking['coordination_time'] ?? ''));
         $coordTimeShort = $coordTimeRaw !== '' ? substr($coordTimeRaw, 0, 5) : '';
         $coordLabel = emarioh_format_coordination_label($coordDateRaw, $coordTimeRaw);
+        $expiresAtRaw = trim((string) ($booking['reservation_expires_at'] ?? ''));
+        $expiresAtTs = $expiresAtRaw !== '' ? strtotime($expiresAtRaw) : false;
+        $expiresLabel = (!$isPaid && $status === 'approved' && $expiresAtTs !== false)
+            ? date('F j, Y', $expiresAtTs)
+            : '';
         $eventNotes = trim((string) ($booking['event_notes'] ?? ''));
 
         $bookingIdInt = (int) ($booking['id'] ?? 0);
@@ -169,7 +174,7 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
             '<button class="booking-request-action booking-request-action--view" type="button" data-booking-view ' .
             'data-booking-id="%d" data-booking-status="%s" data-reference="%s" data-event-type="%s" data-event-date="%s" data-event-date-iso="%s" ' .
             'data-guests="%s" data-venue="%s" data-package="%s" data-tier-price="%s" data-amount-paid="%s" data-balance-due="%s" ' .
-            'data-invoice-number="%s" data-status-label="%s" data-status-class="%s" data-notes="%s" data-coordination-date="%s" data-coordination-time="%s" data-coordination-label="%s" data-addons="%s" data-addons-total="%s">' .
+            'data-invoice-number="%s" data-status-label="%s" data-status-class="%s" data-notes="%s" data-coordination-date="%s" data-coordination-time="%s" data-coordination-label="%s" data-reservation-expires-label="%s" data-addons="%s" data-addons-total="%s">' .
             '<i class="bi bi-eye"></i> View Details</button>',
             $bookingIdInt,
             $escape($status),
@@ -190,6 +195,7 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
             $escape($coordDateRaw),
             $escape($coordTimeShort),
             $escape($coordLabel),
+            $escape($expiresLabel),
             $escape($addonsJson),
             $escape(number_format($addonsTotal, 2, '.', ''))
         );
@@ -202,6 +208,9 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
             } else {
                 $coordRowBadge = '<span class="coord-row-pill coord-row-pill--pending"><i class="bi bi-calendar-plus" aria-hidden="true"></i><span>Schedule Office Visit</span></span>';
             }
+        } elseif ($status === 'pending_review' && $coordLabel !== '') {
+            $compactCoordLabel = emarioh_client_compact_coord_label($coordDateRaw, $coordTimeRaw, $coordLabel);
+            $coordRowBadge = '<span class="coord-row-pill coord-row-pill--set"><i class="bi bi-building-check" aria-hidden="true"></i><span>Visit: ' . $escape($compactCoordLabel) . '</span></span>';
         }
 
         $actions = [$viewButtonMarkup];
@@ -255,7 +264,7 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
     <title>Emarioh Catering Services Client My Bookings</title>
     <?= emarioh_render_vendor_head_assets(); ?>
     <link rel="stylesheet" href="assets/css/pages/client-bookings.css?v=20261205a">
-    <link rel="stylesheet" href="assets/css/pages/client-coordination.css?v=20261206a">
+    <link rel="stylesheet" href="assets/css/pages/client-coordination.css?v=20261227a">
     <link rel="stylesheet" href="assets/css/client-sidebar-parity.css?v=20261119a">
 </head>
 <body class="dashboard-page client-dashboard-page client-my-bookings-page client-page--sticky-topbar" data-auth-guard="client">
@@ -518,6 +527,11 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
                             <span class="coord-status-badge coord-status-badge--pending" id="coordinationStatusBadge">Not Scheduled Yet</span>
                         </div>
 
+                        <div class="coord-deadline-banner" id="coordinationDeadlineBanner" hidden>
+                            <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                            <span id="coordinationDeadlineText">Settle your down payment on or before your visit deadline to lock your event date.</span>
+                        </div>
+
                         <div class="coord-scheduled-box" id="coordinationScheduledView" hidden>
                             <div class="coord-scheduled-banner">
                                 <div class="coord-scheduled-banner__copy">
@@ -528,13 +542,10 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
                                     <a href="#" class="client-action-button client-action-button--primary coord-download-slip-btn" id="coordinationDownloadSlipBtn">
                                         <i class="bi bi-file-earmark-arrow-down me-1"></i>Download Slip
                                     </a>
-                                    <button type="button" class="client-action-button coord-resched-btn" id="coordinationEditBtn">
-                                        <i class="bi bi-pencil me-1"></i>Reschedule
-                                    </button>
                                 </div>
                             </div>
                             <p class="coord-instruction">
-                                Please visit the <strong>Emarioh Catering Services</strong> office on your scheduled date and present your Booking Reference (<strong id="coordinationPassRef">-</strong>) for menu tasting, motif/styling, and final event coordination.
+                                Please visit the <strong>Emarioh Catering Services</strong> office on your scheduled date and present your Booking Reference (<strong id="coordinationPassRef">-</strong>) for menu tasting, motif/styling, and final event coordination. Office visit dates are fixed once submitted — for urgent concerns, please contact our office directly.
                             </p>
                         </div>
 
@@ -543,11 +554,12 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
                             <p class="coord-instruction" id="coordinationFormPrompt">
                                 Choose your preferred date and time to visit the Emarioh office for final event coordination (menu tasting, motif, and setup).
                             </p>
-                            <div class="coord-form__grid">
-                                <label class="coord-form__field" for="coordinationDateInput">
-                                    <span>Preferred Visit Date</span>
-                                    <input type="date" id="coordinationDateInput" required>
-                                </label>
+                            <div class="coord-form__slots-wrap">
+                                <span class="coord-form__slots-label">Available Office Visit Dates</span>
+                                <input type="hidden" id="coordinationDateInput" required>
+                                <div class="coord-slots-grid" id="coordinationDateSlots" role="radiogroup" aria-label="Available office visit dates"></div>
+                            </div>
+                            <div class="coord-form__grid coord-form__grid--single">
                                 <label class="coord-form__field" for="coordinationTimeInput">
                                     <span>Preferred Visit Time</span>
                                     <select id="coordinationTimeInput" required>
@@ -562,12 +574,11 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
                                     </select>
                                 </label>
                             </div>
-                            <p class="coord-form__hint" id="coordinationDateHint">Must be before your scheduled event date.</p>
+                            <p class="coord-form__hint" id="coordinationDateHint">Office visits must be scheduled at least 3 days before your event date.</p>
                             <div class="coord-form__actions">
                                 <button type="submit" class="client-action-button client-action-button--primary" id="coordinationSaveBtn">
-                                    <i class="bi bi-check2-circle me-1"></i>Save Office Visit
+                                    <i class="bi bi-check2-circle me-1"></i>Confirm Office Visit
                                 </button>
-                                <button type="button" class="client-action-button" id="coordinationCancelBtn" hidden>Cancel</button>
                             </div>
                         </form>
 
@@ -643,6 +654,6 @@ function emarioh_render_client_booking_rows(array $bookings, string $emptyText, 
     <script src="assets/js/auth-api.js"></script>
     <script src="assets/js/logout-confirmation.js?v=20260706c"></script>
     <script src="assets/js/pages/client-dashboard.js"></script>
-    <script src="assets/js/pages/client-my-bookings-page.js?v=20261206a"></script>
+    <script src="assets/js/pages/client-my-bookings-page.js?v=20261227b"></script>
 </body>
 </html>

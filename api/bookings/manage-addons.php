@@ -166,6 +166,15 @@ try {
             throw new RuntimeException('Add-on item not found.', 404);
         }
 
+        $isPaidLocked = strtolower((string) ($existingAddon['status'] ?? '')) === 'priced'
+            && trim((string) ($existingAddon['paid_at'] ?? '')) !== '';
+        if ($isPaidLocked) {
+            throw new InvalidArgumentException(
+                'Cannot update this add-on because it has already been paid.',
+                422
+            );
+        }
+
         $quantity = max(1, min(999, (int) ($data['quantity'] ?? ($existingAddon['quantity'] ?? 1))));
         $unitPrice = $parsePrice($data['unit_price'] ?? '');
         if ($unitPrice <= 0.0) {
@@ -229,6 +238,15 @@ try {
             throw new RuntimeException('Add-on item not found.', 404);
         }
 
+        $isPaidLocked = strtolower((string) ($existingAddon['status'] ?? '')) === 'priced'
+            && trim((string) ($existingAddon['paid_at'] ?? '')) !== '';
+        if ($isPaidLocked) {
+            throw new InvalidArgumentException(
+                'Cannot remove this add-on because it has already been paid.',
+                422
+            );
+        }
+
         $currentInvoice = emarioh_find_payment_invoice_by_booking($db, $bookingId);
         $amountPaid = max(0.0, (float) ($currentInvoice['amount_paid'] ?? 0));
         $oldLineTotal = strtolower((string) ($existingAddon['status'] ?? '')) === 'priced'
@@ -266,13 +284,21 @@ try {
         ? emarioh_ensure_payment_invoice_for_booking($db, $refreshedBooking, $package, (int) $currentUser['id'])
         : null;
 
+    $newBalance = max(0.0, (float) ($updatedInvoice['balance_due'] ?? 0));
+    $newPaid = max(0.0, (float) ($updatedInvoice['amount_paid'] ?? 0));
+    if ($updatedInvoice !== null && $newPaid > 0.009 && $newBalance <= 0.009) {
+        emarioh_mark_booking_addons_paid(
+            $db,
+            $bookingId,
+            (string) ($updatedInvoice['last_payment_at'] ?? '')
+        );
+    }
+
     $addonsRows = emarioh_fetch_booking_addons($db, $bookingId);
     $serializedAddons = array_map('emarioh_serialize_booking_addon', $addonsRows);
     $addonsTotal = emarioh_calculate_booking_addons_total($addonsRows);
     $baseAmount = emarioh_resolve_booking_base_amount_value($refreshedBooking ?? $booking, $package);
-    $newBalance = max(0.0, (float) ($updatedInvoice['balance_due'] ?? 0));
     $newTotal = max(0.0, (float) ($updatedInvoice['amount_due'] ?? ($baseAmount + $addonsTotal)));
-    $newPaid = max(0.0, (float) ($updatedInvoice['amount_paid'] ?? 0));
 
     if ($updatedInvoice !== null && (int) ($updatedInvoice['id'] ?? 0) > 0) {
         emarioh_log_payment_status(

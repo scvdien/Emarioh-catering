@@ -46,6 +46,8 @@ $booking = null;
 
 try {
     emarioh_ensure_admin_notifications_table($db);
+    emarioh_ensure_booking_coordination_columns($db);
+    emarioh_ensure_booking_addons_table($db);
     $db->beginTransaction();
 
     $statement = $db->prepare('

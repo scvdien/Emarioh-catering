@@ -382,6 +382,24 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     };
 
+    const isAddonCoveredByPayment = (item, invoiceDue, invoicePaid, invoiceBalance) => {
+        if (!item || item.status !== "priced") {
+            return false;
+        }
+        if (item.is_paid || item.paid_at) {
+            return true;
+        }
+        const lineTotal = Number.parseFloat(String(item.line_total ?? "0")) || 0;
+        if (lineTotal <= 0.009 || invoicePaid <= 0.009) {
+            return false;
+        }
+        if (invoiceBalance <= 0.009) {
+            return true;
+        }
+        const projectedFull = Math.round((invoiceDue - lineTotal) * 100) / 100;
+        return projectedFull + 0.009 < invoicePaid;
+    };
+
     const renderAdminAddonsCard = (row) => {
         activeAddonsRow = row || null;
         if (!addonsCard || !row) return;
@@ -391,6 +409,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const addons = parseRowAddons(row);
         const addonsTotal = Number.parseFloat(row.dataset.addonsTotal || "0") || 0;
         const invoiceDue = Number.parseFloat(row.dataset.invoiceDue || "0") || 0;
+        const invoicePaid = Number.parseFloat(row.dataset.invoicePaid || "0") || 0;
         const invoiceBalance = Number.parseFloat(row.dataset.invoiceBalance || "0") || 0;
 
         // Show card on approved bookings (interactive) OR on any status if add-ons exist (read-only)
@@ -431,7 +450,8 @@ document.addEventListener("DOMContentLoaded", () => {
                         if (item.specs_note) {
                             metaParts.push(escapeAddonHtml(item.specs_note));
                         }
-                        const deleteBtn = isApproved
+                        const canDelete = isApproved && !isAddonCoveredByPayment(item, invoiceDue, invoicePaid, invoiceBalance);
+                        const deleteBtn = canDelete
                             ? `<button type="button" class="bkd-addon-icon-btn bkd-addon-icon-btn--danger" data-addon-delete="${item.id}" title="Remove add-on" aria-label="Remove ${escapeAddonHtml(item.item_name)}"><i class="bi bi-trash3"></i></button>`
                             : "";
                         return `

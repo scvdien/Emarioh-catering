@@ -5,6 +5,8 @@ require dirname(__DIR__, 2) . '/app/bootstrap.php';
 
 $db = emarioh_db();
 $currentUser = emarioh_require_page_role('admin');
+emarioh_sync_expired_unpaid_bookings($db);
+emarioh_sync_due_office_visit_reminders($db);
 $notifications = emarioh_fetch_admin_notifications($db);
 $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 
@@ -37,20 +39,22 @@ function emarioh_render_admin_notification_items(array $notifications, callable 
         $typeLabel = match ($type) {
             'new_booking' => 'Pending Review',
             'coordination_scheduled' => 'Office Visit',
+            'office_visit_reminder' => 'Visit Reminder',
             'booking_cancelled' => 'Cancelled',
+            'reservation_expired' => 'Expired Hold',
             'payment_received' => 'Payment Received',
             'manual_payment' => 'Manual Payment',
             'overdue_payment' => 'Overdue',
             default => 'System Alert',
         };
         $tone = match ($type) {
-            'overdue_payment', 'booking_cancelled' => 'danger',
+            'overdue_payment', 'booking_cancelled', 'reservation_expired' => 'danger',
             'payment_received', 'manual_payment', 'coordination_scheduled' => 'success',
-            'new_booking' => 'warning',
+            'new_booking', 'office_visit_reminder' => 'warning',
             default => 'neutral',
         };
         $categoryGroup = match ($type) {
-            'new_booking', 'booking_cancelled', 'coordination_scheduled' => 'bookings',
+            'new_booking', 'booking_cancelled', 'reservation_expired', 'coordination_scheduled', 'office_visit_reminder' => 'bookings',
             'payment_received', 'manual_payment', 'overdue_payment' => 'payments',
             default => 'system',
         };

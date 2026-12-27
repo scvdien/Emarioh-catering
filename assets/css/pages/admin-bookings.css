@@ -1108,6 +1108,18 @@
     font-weight: 600;
 }
 
+.admin-bookings-page .bkd-coord-deadline {
+    margin: 0.15rem 0 0;
+    color: #9A4704;
+    font-size: 0.74rem;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.admin-bookings-page .bkd-coord-deadline[hidden] {
+    display: none;
+}
+
 .admin-bookings-page .bkd-coord-form {
     display: grid;
     gap: 0.6rem;
